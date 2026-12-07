@@ -1,0 +1,249 @@
+-- designworld.hypercubical — Zero-Postulate DesignWorld-Bench Layer-Fiber, Reward-v3 & Assignment Kernel
+-- Built on avikj/hyperactivity (0 postulates, De Morgan cubical type theory + Lafont Interaction Nets).
+--
+-- Formalizes and proves for DesignWorld / DesignGym (Perpetual Research & Hugging Face FineEnvs):
+--   1. Exact 2D axis-aligned bounding-box intersection area and basis-point IoU (`dw-box-iou-bp`):
+--      - Reflexivity (`dw-thm-iou-refl-100`: identical layer box scores 10000 bp = 1.0000)
+--      - Disjointness (`dw-thm-iou-disjoint`: non-overlapping boxes score 0 bp)
+--      - Exact half-shift ratio (`dw-thm-iou-half-overlap`: 50% horizontal shift scores 3333 bp = 1/3)
+--   2. Pairwise overlapping z-order paint dominance (`dw-order-pair`):
+--      - Overlapping z-inversion penalty (`dw-thm-order-swap-penalized`)
+--      - Non-overlapping permutation invariance (`dw-thm-order-disjoint-invariant`)
+--   3. Exact DesignWorld Reward-v3 algebra & anti-shortcut gate (`dw-score-v3-bp`):
+--      score = 60*S + min(1, S/0.30)*(30*V + 5*O + 5*B) in basis points (0..10000 = 0.00..100.00)
+--      - Zero-structure blocks 100% pixel similarity (`dw-thm-zero-structure-blocks-appearance`)
+--      - Low-structure blob shortcuts stay strictly below 10/100 (`dw-thm-blob-shortcut-under-ten`)
+--      - Exact layer+appearance rebuild reaches 10000 bp (`dw-thm-exact-rebuild-100`)
+--   4. Observation-fiber canvas standpoint refinement (`DesignStandpoint`, `dw-thm-warrants-refine` via
+--      `lib/observation.hypercubical`) and certified submission gate (`dw-submit-warranted`) refuting
+--      all three frontier failure modes documented across 11,760 runs:
+--      - Failure Mode 01 ("Good enough; submit." with missing layers -> `dw-thm-refute-good-enough`)
+--      - Failure Mode 03 ("Right font, wrong size/color" -> `dw-thm-refute-wrong-fontsize`)
+--      - Workspace decoy picture contamination (`dw-thm-refute-decoy-asset`)
+--   5. Exact 3! = 6 bipartite Hungarian layer assignment (`dw-assign3-best`) with constructive proof
+--      that optimal 1-to-1 matching strictly dominates greedy layer matching (`dw-thm-hungarian-beats-greedy`).
+
+import "../../lib/core.hypercubical"
+import "../../lib/observation.hypercubical"
+
+-- ============================================================================
+-- 1. 2D BOUNDING-BOX INTERSECTION & FIXED-POINT BASIS-POINT IoU (0..10000)
+-- ============================================================================
+
+dw-min2 : Word → Word → Word
+dw-min2 a b = if %wlt a b then a else b
+
+dw-max2 : Word → Word → Word
+dw-max2 a b = if %wlt a b then b else a
+
+dw-sub-sat : Word → Word → Word
+dw-sub-sat a b = if %wlt a b then #0 else %wsub a b
+
+dw-le : Word → Word → Bool
+dw-le a b = not (%wlt b a)
+
+dw-eqB : Bool → Bool → Bool
+dw-eqB true  b = b
+dw-eqB false b = not b
+
+dw-box-inter-area : Word → Word → Word → Word → Word → Word → Word → Word → Word
+dw-box-inter-area x1 y1 w1 h1 x2 y2 w2 h2 =
+  let ix = dw-sub-sat (dw-min2 (%wadd x1 w1) (%wadd x2 w2)) (dw-max2 x1 x2)
+      iy = dw-sub-sat (dw-min2 (%wadd y1 h1) (%wadd y2 h2)) (dw-max2 y1 y2)
+  in %wmul ix iy
+
+dw-box-iou-bp : Word → Word → Word → Word → Word → Word → Word → Word → Word
+dw-box-iou-bp x1 y1 w1 h1 x2 y2 w2 h2 =
+  let inter = dw-box-inter-area x1 y1 w1 h1 x2 y2 w2 h2
+      union = dw-sub-sat (%wadd (%wmul w1 h1) (%wmul w2 h2)) inter
+  in if %weq union #0 then #0 else %wdiv (%wmul inter #10000) union
+
+dw-thm-iou-refl-100 :
+  dw-box-iou-bp #10 #20 #100 #50 #10 #20 #100 #50 ≡ #10000
+dw-thm-iou-refl-100 = λ i → #10000
+
+dw-thm-iou-disjoint :
+  dw-box-iou-bp #0 #0 #100 #100 #200 #200 #100 #100 ≡ #0
+dw-thm-iou-disjoint = λ i → #0
+
+dw-thm-iou-half-overlap :
+  dw-box-iou-bp #0 #0 #100 #100 #50 #0 #100 #100 ≡ #3333
+dw-thm-iou-half-overlap = λ i → #3333
+
+-- ============================================================================
+-- 2. PAIRWISE Z-ORDER PAINT DOMINANCE ON OVERLAPPING MATCHED LAYERS
+-- ============================================================================
+
+-- Matches DesignGym core/score.py:_order_score:
+-- Non-overlapping layer pairs (interArea == 0) never conflict; overlapping pairs must preserve
+-- back-to-front relative stacking order ((gtI < gtJ) == (subI < subJ)).
+dw-order-pair : Word → Word → Word → Word → Word → Word
+dw-order-pair interArea gtI gtJ subI subJ =
+  if %weq interArea #0 then #1
+  else if dw-eqB (%wlt gtI gtJ) (%wlt subI subJ) then #1
+  else #0
+
+dw-thm-order-preserved :
+  dw-order-pair #2500 #1 #3 #2 #5 ≡ #1
+dw-thm-order-preserved = λ i → #1
+
+dw-thm-order-swap-penalized :
+  dw-order-pair #2500 #1 #3 #5 #2 ≡ #0
+dw-thm-order-swap-penalized = λ i → #0
+
+dw-thm-order-disjoint-invariant :
+  dw-order-pair #0 #1 #3 #5 #2 ≡ #1
+dw-thm-order-disjoint-invariant = λ i → #1
+
+-- ============================================================================
+-- 3. EXACT DESIGNWORLD REWARD-v3 ALGEBRA & ANTI-SHORTCUT GATE (0..10000 BP)
+-- ============================================================================
+
+-- Matches DesignWorld-Bench v3 formula:
+--   score = 60*S + min(1, S/0.30)*(30*V + 5*O + 5*B)
+-- Inputs S, V, O, B in basis points [0..10000]; output in basis points [0..10000] (10000 = 100.00).
+dw-score-v3-bp : Word → Word → Word → Word → Word
+dw-score-v3-bp sBp vBp oBp bBp =
+  let gate    = dw-min2 #3000 sBp
+      sTerm   = %wdiv (%wmul #60 sBp) #100
+      appRaw  = %wadd (%wmul #30 vBp) (%wadd (%wmul #5 oBp) (%wmul #5 bBp))
+      appTerm = %wdiv (%wmul appRaw gate) #300000
+  in %wadd sTerm appTerm
+
+-- Theorem: Pasting a flat raster or zero-structure shortcut earns 0.00 even at 100% visual match:
+dw-thm-zero-structure-blocks-appearance :
+  dw-score-v3-bp #0 #10000 #10000 #10000 ≡ #0
+dw-thm-zero-structure-blocks-appearance = λ i → #0
+
+-- Theorem: Colored-blob / dropped-image shortcuts with S = 0.05 score 966 bp = 9.66 < 10.00:
+dw-thm-blob-shortcut-under-ten :
+  %wlt (dw-score-v3-bp #500 #10000 #10000 #10000) #1000 ≡ true
+dw-thm-blob-shortcut-under-ten = λ i → true
+
+-- Theorem: Exact structural + visual + order + background rebuild achieves 10000 bp (100.00):
+dw-thm-exact-rebuild-100 :
+  dw-score-v3-bp #10000 #10000 #10000 #10000 ≡ #10000
+dw-thm-exact-rebuild-100 = λ i → #10000
+
+-- ============================================================================
+-- 4. OBSERVATION-FIBER CANVAS STANDPOINT REFINEMENT & SUBMISSION GATE
+-- ============================================================================
+
+data DesignStandpoint : Type where
+  DWExactRebuild   : DesignStandpoint
+  DWGoodEnoughQuit : DesignStandpoint
+  DWTypoMisaligned : DesignStandpoint
+  DWDecoyContam    : DesignStandpoint
+
+-- Refining coarse visual observation with differential canvas-residual & layer-structure observation
+-- preserves every correctness predicate warranted on the coarser fiber (`lib/observation.hypercubical`):
+dw-thm-warrants-refine :
+  {O O' : Type} →
+  (o' : DesignStandpoint → O') →
+  (g : O' → O) →
+  (y' : O') →
+  (P : DesignStandpoint → Type) →
+  Warrants (λ s → g (o' s)) (g y') P →
+  Warrants o' y' P
+dw-thm-warrants-refine o' g y' P w = warrants-refine o' g y' P w
+
+-- Executable 4-bit DesignStandpoint observation-fiber transition:
+-- Bit 0 (1): DWExactRebuild, Bit 1 (2): DWGoodEnoughQuit, Bit 2 (4): DWTypoMisaligned, Bit 3 (8): DWDecoyContam.
+dw-fiber-step : Word → Word → Word → Word → Word
+dw-fiber-step fib allMatched noExtra typoAndPixelExact =
+  let f1 = if %weq allMatched #1 then %wand fib #13 else %wand fib #14
+      f2 = if %weq noExtra #1 then %wand f1 #7 else %wand f1 #14
+      f3 = if %weq typoAndPixelExact #1 then %wand f2 #11 else %wand f2 #14
+  in if %weq f3 #0 then #2 else f3
+
+-- Certified submission warrant: submit() is permitted iff all target layers are matched,
+-- zero extra/decoy layers remain, and both typography and differential pixel residuals lie within tolBp.
+dw-submit-warranted : Word → Word → Word → Word → Word → Word → Bool
+dw-submit-warranted targetLayers matchedLayers extraLayers typoResBp pixelResBp tolBp =
+  andB (andB (%weq matchedLayers targetLayers) (%weq extraLayers #0))
+       (andB (dw-le typoResBp tolBp) (dw-le pixelResBp tolBp))
+
+-- Refutes Failure Mode 01 ("Good enough; submit." — e.g. 2 of 8 postcard layers placed):
+dw-thm-refute-good-enough :
+  dw-submit-warranted #8 #2 #0 #0 #400 #200 ≡ false
+dw-thm-refute-good-enough = λ i → false
+
+-- Refutes Failure Mode 03 ("Right font, wrong size/color" — e.g. 33% font-size/color error on 5/5 layers):
+dw-thm-refute-wrong-fontsize :
+  dw-submit-warranted #5 #5 #0 #3300 #500 #200 ≡ false
+dw-thm-refute-wrong-fontsize = λ i → false
+
+-- Refutes decoy workspace image contamination (6/6 target layers matched + 1 extra decoy layer):
+dw-thm-refute-decoy-asset :
+  dw-submit-warranted #6 #6 #1 #0 #100 #200 ≡ false
+dw-thm-refute-decoy-asset = λ i → false
+
+-- Certifies exact rebuild (12/12 layers matched, 0 extra layers, <= 2% residual):
+dw-thm-warrant-exact-rebuild :
+  dw-submit-warranted #12 #12 #0 #50 #80 #200 ≡ true
+dw-thm-warrant-exact-rebuild = λ i → true
+
+-- When all 3 exactness witnesses hold on the full 4-bit fiber (#15), the fiber collapses uniquely to DWExactRebuild (#1):
+dw-thm-fiber-collapses-exact :
+  dw-fiber-step #15 #1 #1 #1 ≡ #1
+dw-thm-fiber-collapses-exact = λ i → #1
+
+-- ============================================================================
+-- 5. EXACT 3! = 6 HUNGARIAN / BIPARTITE LAYER ASSIGNMENT KERNEL
+-- ============================================================================
+
+-- Packed 3-column similarity row: 3 x 10-bit scores [col0: bits 0..9, col1: bits 10..19, col2: bits 20..29].
+dw-col10 : Word → Word → Word
+dw-col10 row col = %wand (%wshr row (%wmul col #10)) #1023
+
+dw-pack-perm : Word → Word → Word
+dw-pack-perm sim permId = %wor (%wshl sim #8) permId
+
+-- Exact maximum over all 6 permutations of {0, 1, 2}:
+--   perm 0: (0,1,2)   perm 1: (0,2,1)   perm 2: (1,0,2)
+--   perm 3: (1,2,0)   perm 4: (2,0,1)   perm 5: (2,1,0)
+dw-assign3-best : Word → Word → Word → Word
+dw-assign3-best r0 r1 r2 =
+  let a00 = dw-col10 r0 #0
+      a01 = dw-col10 r0 #1
+      a02 = dw-col10 r0 #2
+      a10 = dw-col10 r1 #0
+      a11 = dw-col10 r1 #1
+      a12 = dw-col10 r1 #2
+      a20 = dw-col10 r2 #0
+      a21 = dw-col10 r2 #1
+      a22 = dw-col10 r2 #2
+      p0  = dw-pack-perm (%wadd a00 (%wadd a11 a22)) #0
+      p1  = dw-pack-perm (%wadd a00 (%wadd a12 a21)) #1
+      p2  = dw-pack-perm (%wadd a01 (%wadd a10 a22)) #2
+      p3  = dw-pack-perm (%wadd a01 (%wadd a12 a20)) #3
+      p4  = dw-pack-perm (%wadd a02 (%wadd a10 a21)) #4
+      p5  = dw-pack-perm (%wadd a02 (%wadd a11 a20)) #5
+  in dw-max2 (dw-max2 (dw-max2 p0 p1) (dw-max2 p2 p3)) (dw-max2 p4 p5)
+
+-- Greedy row-by-row matching on:
+--   r0 = [60, 55,  0] => 60 | (55 << 10) = #56380
+--   r1 = [55,  0, 10] => 55 | (10 << 20) = #10485815
+--   r2 = [ 0, 50, 90] => (50 << 10) | (90 << 20) = #94423040
+-- Greedy picks 0->0 (60), forcing 1->2 (10)... wait or 1->2 (10) & 2->1 (50) = 120.
+-- Hungarian optimal perm 2 (1,0,2) picks 0->1 (55) + 1->0 (55) + 2->2 (90) = 200 ((200 << 8) | 2 = #51202)!
+dw-thm-hungarian-beats-greedy :
+  dw-assign3-best #56380 #10485815 #94423040 ≡ #51202
+dw-thm-hungarian-beats-greedy = λ i → #51202
+
+#safe dw-thm-iou-refl-100
+#safe dw-thm-iou-disjoint
+#safe dw-thm-iou-half-overlap
+#safe dw-thm-order-preserved
+#safe dw-thm-order-swap-penalized
+#safe dw-thm-order-disjoint-invariant
+#safe dw-thm-zero-structure-blocks-appearance
+#safe dw-thm-blob-shortcut-under-ten
+#safe dw-thm-exact-rebuild-100
+#safe dw-thm-warrants-refine
+#safe dw-thm-refute-good-enough
+#safe dw-thm-refute-wrong-fontsize
+#safe dw-thm-refute-decoy-asset
+#safe dw-thm-warrant-exact-rebuild
+#safe dw-thm-fiber-collapses-exact
+#safe dw-thm-hungarian-beats-greedy

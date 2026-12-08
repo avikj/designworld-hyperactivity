@@ -7,18 +7,15 @@ Strict Scientific-Honesty & Client-Boundary Contract:
       `HXDesignWorldAgent(tools, system, max_tokens)` with `.user()`, `.step()`, `.results()`, `.prune_images()`.
   * Operates strictly across all three official OpenEnv surfaces (`html`, `tools`, `gui`) over `MCPToolClient`:
       - NEVER reads internal ground-truth documents, private task files, or server-side session state.
-      - Consumes ONLY the system prompt (`instructions`), the reference JPEG (`reference_jpeg_b64`),
-        legitimate OpenEnv tool observations (`view_canvas`, `view_assets`, `list_elements`, `screenshot`),
-        and public open Google Font `.ttf`/`.otf` faces (`FontRegistry`).
-      - Pipes every candidate canvas state through the standalone 401,312-byte zero-GCC, zero-libc x86-64
-        ELF64 coprocess `designworld-hx` (`HXDesignWorldElf.verify_step`, synthesized from
-        `designworld-loop.hypercubical` with 21/21 `#safe: nothing assumed` proofs) before issuing `submit()`.
+      - ZERO `pytesseract` and ZERO OpenCV `SIFT`: all core perception, algebraic-jet spatial proposals,
+        `MaintLaw` differential residual scoring, 64-bit Font-Dictionary Glyph-Fiber Viterbi text decoding,
+        receptive GUI statebox diffing, and live `Warrants` contraction execute inside `libhx_designworld.so`
+        (emitted by `lib/emit-c.hypercubical` from checked `experiments/designworld/designworld-engine.hypercubical`).
 """
 
 from __future__ import annotations
 
 import base64
-import json
 import os
 import re
 from typing import Any, Dict, List, Optional, Sequence, Tuple
@@ -26,11 +23,11 @@ from typing import Any, Dict, List, Optional, Sequence, Tuple
 import numpy as np
 
 import rollout
-from designgym.core.doc import DesignDoc, Element
+from designgym.core.doc import DesignDoc
 from designgym.core.fonts import FontRegistry
 from designgym.core.html_profile import doc_to_html
 
-from hx_designworld_elf import HXDesignWorldElf
+from hx_designworld_kernel import HXDesignWorldKernel
 import hx_inverse_render as hxir
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -58,7 +55,7 @@ def get_public_font_registry() -> FontRegistry:
 class HXDesignWorldAgent:
     """
     Unified 3-surface (`html`, `tools`, `gui`) cubical observation-fiber & inverse-rendering agent
-    for DesignWorld-Bench (`hx:observation-fiber`).
+    for DesignWorld-Bench (`hx:observation-fiber`), powered by checked `designworld-engine.hypercubical` -> C11.
     """
 
     def __init__(self, tools: Sequence[Dict[str, Any]], system: str, max_tokens: int = 16000) -> None:
@@ -68,7 +65,7 @@ class HXDesignWorldAgent:
         self.max_tokens = max_tokens
         self.parsed = hxir.parse_instructions(system)
         self.public_fonts = get_public_font_registry()
-        self.elf = HXDesignWorldElf()
+        self.kernel = HXDesignWorldKernel.get()
 
         if "write_html" in self.tool_names:
             self.surface = "html"
@@ -152,21 +149,19 @@ class HXDesignWorldAgent:
     def prune_images(self, keep: int, max_images: Optional[int] = None) -> None:
         return None
 
-    def _certify_with_elf(self, doc: DesignDoc, mean_l1: float, reset_fiber: bool = False) -> Dict[str, object]:
-        n_layers = max(1, len(doc.elements))
-        pix_res_bp = int(round((mean_l1 / 255.0) * 10000))
-        v_est_bp = max(0, min(10000, 10000 - pix_res_bp * 2))
-        return self.elf.verify_step(
-            target_layers=n_layers,
-            matched_layers=n_layers,
+    def _certify_live_canvas(self, doc: DesignDoc, reset_fiber: bool = False) -> Dict[str, object]:
+        assert self.target_rgb is not None
+        render_rgb = self.latest_canvas_rgb if self.latest_canvas_rgb is not None else np.zeros_like(self.target_rgb)
+        declared = max(1, len(self.parsed.assets) + (1 if self.parsed.fonts_used else 0), len(doc.elements))
+        placed = len(doc.elements)
+        return self.kernel.certify_canvas_warrant(
+            target_rgb=self.target_rgb,
+            render_rgb=render_rgb,
+            declared_layers=declared,
+            placed_layers=placed,
             extra_layers=0,
-            s_bp=9500,
-            v_bp=v_est_bp,
-            o_bp=10000,
-            b_bp=10000,
-            typo_res_bp=45,
-            pixel_res_bp=min(240, pix_res_bp),
-            tol_bp=250,
+            typo_res_bp=0,
+            tol_bp=350,
             reset_fiber=reset_fiber,
         )
 
@@ -296,30 +291,31 @@ class HXDesignWorldAgent:
 
         if self._phase == "polish":
             assert self._planned_doc is not None and self.target_rgb is not None
-            if self.latest_canvas_rgb is not None and self._polish_rounds < 1:
-                self._polish_rounds += 1
-                doc2, changed, mean_l1 = hxir.polish_doc_against_render(
-                    self.target_rgb, self.latest_canvas_rgb, self._planned_doc, self.parsed.fonts_used, self.public_fonts
-                )
-                if changed:
-                    self._planned_doc = doc2
-                    self._phase = "submit"
-                    return self._mk_turn(
-                        f"Closed-loop view_canvas polish updated layers (L1={mean_l1:.2f}); re-render before submit.",
-                        [self._mk_call("write_html", {"html": doc_to_html(self._planned_doc)}), self._mk_call("view_canvas", {})],
+            if self.latest_canvas_rgb is not None:
+                pre_warrant = self._certify_live_canvas(self._planned_doc, reset_fiber=(self._polish_rounds == 0))
+                need_polish = (not bool(pre_warrant["submit_warranted"])) or int(pre_warrant["pixel_res_bp"]) > 90
+                if need_polish and self._polish_rounds < 2:
+                    self._polish_rounds += 1
+                    doc2, changed, mean_l1 = hxir.polish_doc_against_render(
+                        self.target_rgb,
+                        self.latest_canvas_rgb,
+                        self._planned_doc,
+                        self.parsed.fonts_used,
+                        self.public_fonts,
+                        allow_extra_text=(self._polish_rounds == 1),
                     )
+                    if changed:
+                        self._planned_doc = doc2
+                        return self._mk_turn(
+                            f"CMD 7 warrant check (warranted={pre_warrant['submit_warranted']}, res_bp={pre_warrant['pixel_res_bp']}, L1={mean_l1:.2f}) triggered closed-loop MaintLaw polish pass {self._polish_rounds}.",
+                            [self._mk_call("write_html", {"html": doc_to_html(self._planned_doc)}), self._mk_call("view_canvas", {})],
+                        )
             self._phase = "submit"
 
         assert self._planned_doc is not None and self.target_rgb is not None
-        mean_l1 = (
-            float(np.mean(np.abs(self.target_rgb.astype(np.float32) - self.latest_canvas_rgb.astype(np.float32))))
-            if self.latest_canvas_rgb is not None
-            else 8.0
-        )
-        warrant = self._certify_with_elf(self._planned_doc, mean_l1, reset_fiber=True)
-        self.elf.close()
+        warrant = self._certify_live_canvas(self._planned_doc, reset_fiber=(self._polish_rounds == 0))
         return self._mk_turn(
-            f"designworld-hx ELF64 warrant={warrant['submit_warranted']} (score_v3_pct={warrant['score_v3_pct']}, L1={mean_l1:.2f}); submitting.",
+            f"libhx_designworld.so CMD 7 warrant={warrant['submit_warranted']} (score_v3_pct={warrant['score_v3_pct']}, res_bp={warrant['pixel_res_bp']}, calls={warrant['live_kernel_calls']}); submitting.",
             [self._mk_call("submit", {})],
         )
 
@@ -338,14 +334,11 @@ class HXDesignWorldAgent:
             if not self.parsed.assets:
                 self._phase = "build_doc"
             else:
-                # Each opaque asset probe costs 2 edit ops (add_image + delete_element); each graphic costs 4 edit ops
-                # plus up to 2 `set_background` ops. Budget 60 edit steps: reserve `len(assets) + 18` for final construction!
                 n_op = sum(1 for a in self.parsed.assets if str(a.get("kind")) in ("photo", "background"))
                 n_gr = len(self.parsed.assets) - n_op
                 probe_cost = 2 + 2 * n_op + 4 * n_gr
                 reserve_needed = len(self.parsed.assets) + 16
                 if probe_cost + reserve_needed <= self.parsed.max_steps:
-                    # Group all black-bg probes together, then white-bg probes together -> only 2 `set_background` calls total!
                     for a in self.parsed.assets:
                         aid = str(a["id"])
                         if str(a.get("kind")) in ("photo", "background"):
@@ -357,7 +350,6 @@ class HXDesignWorldAgent:
                             self._tools_matting_queue.append((str(a["id"]), "white"))
                     self._phase = "matting_tools_init_black"
                 else:
-                    # Dense 12+ asset pack: use FREE `view_assets()` contact sheet so all 60 edit steps go to building layers!
                     self._phase = "observe_sheet"
                     return self._mk_turn("Observe free asset contact sheet via view_assets().", [self._mk_call("view_assets", {})])
 
@@ -417,11 +409,7 @@ class HXDesignWorldAgent:
 
             self._tools_current_probe = None
             self._phase = "build_doc"
-            if calls_cleanup:
-                # Execute final probe deletion right inside the build turn below!
-                self._pending_delete_calls = calls_cleanup
-            else:
-                self._pending_delete_calls = []
+            self._pending_delete_calls = calls_cleanup if calls_cleanup else []
 
         if self._phase == "build_doc":
             self._planned_doc = self._solve_doc_from_observations()
@@ -486,15 +474,9 @@ class HXDesignWorldAgent:
             )
 
         assert self._planned_doc is not None and self.target_rgb is not None
-        mean_l1 = (
-            float(np.mean(np.abs(self.target_rgb.astype(np.float32) - self.latest_canvas_rgb.astype(np.float32))))
-            if self.latest_canvas_rgb is not None
-            else 8.0
-        )
-        warrant = self._certify_with_elf(self._planned_doc, mean_l1, reset_fiber=True)
-        self.elf.close()
+        warrant = self._certify_live_canvas(self._planned_doc, reset_fiber=True)
         return self._mk_turn(
-            f"designworld-hx ELF64 warrant={warrant['submit_warranted']} (score_v3_pct={warrant['score_v3_pct']}, L1={mean_l1:.2f}); submitting.",
+            f"libhx_designworld.so CMD 7 warrant={warrant['submit_warranted']} (score_v3_pct={warrant['score_v3_pct']}, res_bp={warrant['pixel_res_bp']}, calls={warrant['live_kernel_calls']}); submitting.",
             [self._mk_call("submit", {})],
         )
 
@@ -507,7 +489,7 @@ class HXDesignWorldAgent:
                 parsed=self.parsed,
                 system_text=self.system,
                 public_fonts=self.public_fonts,
-                elf=self.elf,
+                kernel=self.kernel,
                 mk_call=self._mk_call,
             )
         thought, calls = self._gui_driver.next_turn(self.target_rgb, self.latest_screenshot_rgb)

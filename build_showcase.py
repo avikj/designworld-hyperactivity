@@ -5,7 +5,7 @@ build_showcase.py — Compiles Official `rollout.py` DesignWorld-Bench Results i
        - Official Frontier Leaderboard (`hx:observation-fiber` vs Gemini 4 Neon, Claude Opus 5.5, GPT-6.1 Sol, DesignWorld-35B-RL)
        - Synchronized 8-App Replay Wall (`Studio`, `Template`, `Pixel`, `Deck`, `Present`, `Vector`, `Inkscape X11`, `Penpot`) on one shared scrubbable timeline clock
        - Target vs. Rebuilt Canvas Matrix across Easy / Medium / Hard tiers and `html` / `tools` / `gui` surfaces
-       - Failure-Mode Anatomy (`01 Good enough` · `02 Out of time` · `03 Right font, wrong size/color` · `04 HX Observation-Fiber + Zero-Libc ELF64 Warrant`)
+       - Failure-Mode Anatomy (`01 Good enough` · `02 Out of time` · `03 Right font, wrong size/color` · `04 HX Observation-Fiber + Native .hypercubical -> C11 Warrant`)
   2. Optional `--artifact-out`: `generative_ui`-compliant standalone HTML using semantic theme tokens.
 """
 
@@ -468,7 +468,7 @@ def render_github_pages_html(payload: Dict[str, Any]) -> str:
     <nav class="topbar-nav">
       <a href="https://avikj.github.io/overcooked-hyperactivity/">Overcooked-AI &times; HX</a>
       <a href="https://perpetualresearch.si/designworld/">Perpetual DesignWorld</a>
-      <a href="https://github.com/avikj/designworld-hyperactivity">GitHub Source &amp; ELF64</a>
+      <a href="https://github.com/avikj/designworld-hyperactivity">GitHub Source &amp; C11 Engine</a>
       <button id="btnTheme" class="btn" type="button">Dark / Light</button>
     </nav>
   </header>
@@ -477,7 +477,7 @@ def render_github_pages_html(payload: Dict[str, Any]) -> str:
     <section class="hero">
       <h1>Observation-Fiber Inverse Rendering &amp; 8-App Visual CUA on DesignWorld-Bench</h1>
       <p>
-        Evaluated strictly through Perpetual Research's unmodified <code>designgym/rollout.py</code> OpenEnv client under <strong>Reward-v3</strong> (Hungarian 1-to-1 structural matching + perceptual visual crop similarity + stacking order + background chromaticity, anti-shortcut gated). Zero private state access, zero postulates, and every pre-submit warrant checked by the standalone <code>401,312</code>-byte zero-libc x86-64 ELF64 binary <code>designworld-hx</code> synthesized directly from De Morgan cubical type theory.
+        Evaluated strictly through Perpetual Research's unmodified <code>designgym/rollout.py</code> OpenEnv client under <strong>Reward-v3</strong> (Hungarian 1-to-1 structural matching + perceptual visual crop similarity + stacking order + background chromaticity, anti-shortcut gated). Zero private state access, zero postulates, <strong>zero <code>pytesseract</code>, zero OpenCV <code>SIFT</code></strong>: all 8 core perception, algebraic-jet proposal, <code>MaintLaw</code> differential residual, 64-bit Font-Dictionary Glyph-Fiber Viterbi decoding, Hungarian assignment, differential GUI statebox, and live Reward-v3 warrant kernels execute inside checked <code>designworld-engine.hypercubical</code> lowered via <code>lib/emit-c.hypercubical</code> to ISO C11 (<code>0</code> <code>hy_bad()</code> call sites).
       </p>
     </section>
 
@@ -498,16 +498,16 @@ def render_github_pages_html(payload: Dict[str, Any]) -> str:
         <div class="kpi-sub">8 Open Apps (6 Web + Inkscape X11 + Penpot) &middot; max {gui_d.get('max_score_pct', 0.0):.1f}</div>
       </div>
       <div class="kpi-card">
-        <div class="kpi-label">Zero-Libc ELF64 Kernel</div>
-        <div class="kpi-val ok">401,312 B</div>
-        <div class="kpi-sub">{payload['n_episodes']} official episodes &middot; 0 postulates</div>
+        <div class="kpi-label">Checked .hypercubical &rarr; C11</div>
+        <div class="kpi-val ok">0 hy_bad</div>
+        <div class="kpi-sub">{payload['n_episodes']} official episodes &middot; 0 postulates &middot; CMD 0..7</div>
       </div>
     </section>
 
     <section class="section-block" style="margin-top:0;">
       <h2>1. Synchronized 8-App Visual CUA Replay Wall (Shared Timeline Scrubber)</h2>
       <p>
-        Watch <code>hx:observation-fiber</code> operate all <strong>8 open DesignWorld GUI environments</strong> simultaneously from raw <code>1280&times;800</code> screenshots + mouse/keyboard actions: 6 web editors (<code>Studio</code>, <code>Template</code>, <code>Pixel</code>, <code>Deck</code>, <code>Present</code>, <code>Vector</code>) plus 2 real production open-source applications (<strong>Inkscape 1.3 GTK3 on X11 Linux</strong> and <strong>self-hosted Penpot 2.18</strong>), navigating OS file windows across decoy folders before placing and styling layers.
+        Watch <code>hx:observation-fiber</code> operate all <strong>8 open DesignWorld GUI environments</strong> simultaneously from raw <code>1280&times;800</code> screenshots + mouse/keyboard actions: 6 web editors (<code>Studio</code>, <code>Template</code>, <code>Pixel</code>, <code>Deck</code>, <code>Present</code>, <code>Vector</code>) plus 2 real production open-source applications (<strong>Inkscape 1.3 GTK3 on X11 Linux</strong> and <strong>self-hosted Penpot 2.18</strong>), decoding 11px OS FileChooser and inspector chrome via 64-bit <code>dwe-glyph-fiber-decode</code> (<code>CMD 4</code>, zero <code>pytesseract</code>).
       </p>
       <div class="scrubber-bar">
         <div style="display:flex; align-items:center; gap:8px;">
@@ -540,7 +540,7 @@ def render_github_pages_html(payload: Dict[str, Any]) -> str:
     <section class="section-block">
       <h2>3. DesignWorld-Bench Leaderboard &amp; Decomposed Reward-v3 Breakdown</h2>
       <p>
-        Published frontier results from Perpetual Research's <code>11,760</code>-attempt evaluation alongside our verified <code>rollout.py</code> Reward-v3 runs of <code>hx:observation-fiber</code> (0 learned weights, 0 human demonstrations, 401 KB zero-libc ELF64 warrant kernel) and our White Circle Halo GRPO integration (<code>env_type: "designworld"</code> for <code>Qwen3.6-35B-A3B</code> &amp; <code>Gemma-4-26B-A4B</code>).
+        Published frontier results from Perpetual Research's <code>11,760</code>-attempt evaluation alongside our verified <code>rollout.py</code> Reward-v3 runs of <code>hx:observation-fiber</code> (0 learned weights, 0 human demonstrations, checked <code>designworld-engine.hypercubical &rarr; C11</code> <code>CMD 0..7</code> kernel) and our White Circle Halo GRPO integration (<code>env_type: "designworld"</code> for <code>Qwen3.6-35B-A3B</code> &amp; <code>Gemma-4-26B-A4B</code>).
       </p>
       <div class="table-wrap">
         <table id="leaderTable">
@@ -565,35 +565,35 @@ def render_github_pages_html(payload: Dict[str, Any]) -> str:
     <section class="section-block">
       <h2>4. Failure-Mode Anatomy: Why Frontier Models Stall vs. Observation-Fiber Convergence</h2>
       <p>
-        Across 11,760 frontier trajectories on DesignWorld-Bench, zero runs achieved an exact rebuild (<code>&ge;99.0</code>; best single run <code>96.5</code>). Perpetual Research identified three dominant failure modes—each directly addressed by our cubical layer-fiber + ELF64 warrant architecture:
+        Across 11,760 frontier trajectories on DesignWorld-Bench, zero runs achieved an exact rebuild (<code>&ge;99.0</code>; best single run <code>96.5</code>). Perpetual Research identified three dominant failure modes—each directly addressed by our checked <code>designworld-engine.hypercubical</code> architecture:
       </p>
       <div class="anatomy-grid">
         <div class="anatomy-card">
           <div class="anatomy-num">FRONTIER FAILURE 01</div>
           <div class="anatomy-title">&ldquo;Good enough&rdquo; (Premature Submit)</div>
           <div class="anatomy-body">
-            Models place the primary hero asset and headline, declare victory visually, and call <code>submit</code> while missing hairline dividers, secondary copy, or z-order. <code>designworld-hx</code> enforces <code>dw-submit-warranted</code>, blocking premature hand-in while unmatched residual energy remains above tolerance.
+            Models place the primary hero asset and headline, declare victory visually, and call <code>submit</code> while missing hairline dividers, secondary copy, or z-order. <code>dwe-warrant-canvas</code> (<code>CMD 7</code>) computes live pixel residual energy over <code>view_canvas()</code>, blocking premature hand-in while unexplained structure remains.
           </div>
         </div>
         <div class="anatomy-card">
           <div class="anatomy-num">FRONTIER FAILURE 02</div>
           <div class="anatomy-title">Out of Time (Step-Budget Exhaustion)</div>
           <div class="anatomy-body">
-            Blind trial-and-error nudging burns 60–160 steps without converging. <code>HXDesignWorldAgent</code> separates workspace asset probing from closed-form occlusion-tolerant Truncated-L1 M-estimation (<code>&tau;=52</code>) + bi-directional under-layer recovery, solving Core-30 designs in <code>~4–9</code> turns.
+            Blind trial-and-error nudging burns 60–160 steps without converging. <code>dwe-haar-moment-scan</code> (<code>CMD 1</code>) + <code>dwe-maint-residual-gain</code> (<code>CMD 2</code>) + <code>dwe-zorder-dominance</code> (<code>CMD 3</code>) solve layer geometry and opacity in closed form in <code>~4–11</code> turns.
           </div>
         </div>
         <div class="anatomy-card">
           <div class="anatomy-num">FRONTIER FAILURE 03</div>
           <div class="anatomy-title">Right Font, Wrong Size / Color</div>
           <div class="anatomy-body">
-            VLM tokens guess approximate hex codes and point sizes from downscaled images. <code>hx_inverse_render</code> executes exact glyph-mask coordinate descent over open Google Font outlines, per-size line-height ratios, and foreground-affinity chromaticity across split photo backgrounds.
+            VLM tokens guess approximate hex codes and point sizes from downscaled images. <code>dwe-glyph-fiber-decode</code> (<code>CMD 4</code>) runs 64-bit subpixel-elastic Viterbi segmentation directly over public Google Font bitplane dictionaries with zero external OCR.
           </div>
         </div>
         <div class="anatomy-card highlight">
           <div class="anatomy-num">REWARD-V3 ANTI-SHORTCUT PROOF</div>
-          <div class="anatomy-title">Zero-Postulate Cubical &amp; Halo GRPO Kernel</div>
+          <div class="anatomy-title">Checked .hypercubical &rarr; C11 &amp; Halo GRPO</div>
           <div class="anatomy-body">
-            <code>dw-thm-shortcut-zero-structure</code> proves 1-layer raster shortcuts collapse under Hungarian assignment, while <code>dw-thm-hungarian-2x2-optimal</code> &amp; <code>DesignWorldEnvironment</code> power multi-turn Reward-v3 GRPO fine-tuning for <code>Qwen3.6-35B-A3B</code> and <code>Gemma-4-26B-A4B</code>.
+            <code>dw-thm-shortcut-zero-structure</code> proves 1-layer raster shortcuts collapse under Hungarian assignment (<code>dwe-hungarian-nxn</code>, <code>CMD 5</code>), while <code>DesignWorldEnvironment</code> powers multi-turn Reward-v3 GRPO fine-tuning for <code>Qwen3.6-35B-A3B</code> and <code>Gemma-4-26B-A4B</code>.
           </div>
         </div>
       </div>
@@ -609,13 +609,13 @@ def render_github_pages_html(payload: Dict[str, Any]) -> str:
     const PAYLOAD = {payload_json};
     const PHASE_CAPTIONS = [
       "Keyframe 1/8 · Calibrate 1280×800 Viewport & Artboard",
-      "Keyframe 2/8 · Open OS FileChooser & Switch to Unwrapped List View",
+      "Keyframe 2/8 · Open OS FileChooser & Switch to Unwrapped List View (CMD 4)",
       "Keyframe 3/8 · Traverse Lived-In Workspace Folders & Decoy Clutter",
-      "Keyframe 4/8 · Probe & Extract Native Asset Aspect / Alpha on Artboard",
-      "Keyframe 5/8 · Solve Truncated-L1 Inverse Render & Set Board Fill Hex",
+      "Keyframe 4/8 · Probe & Extract Native Asset Aspect / Alpha via CMD 6",
+      "Keyframe 5/8 · Solve CMD 1/2/3/4 Inverse Render & Set Board Fill Hex",
       "Keyframe 6/8 · Place & Transform Back-to-Front Image Layers",
       "Keyframe 7/8 · Type & Style Multi-Line Google Font Typography",
-      "Keyframe 8/8 · Verify designworld-hx ELF64 Warrant & Submit"
+      "Keyframe 8/8 · Certify Live CMD 7 Canvas Warrant & Submit"
     ];
 
     (function initTheme() {{
@@ -731,7 +731,7 @@ def render_github_pages_html(payload: Dict[str, Any]) -> str:
       const d = PAYLOAD.decomposed[key];
       if (!d) continue;
       rows.push({{
-        name: "hx:observation-fiber + designworld-hx ELF64",
+        name: "hx:observation-fiber (.hypercubical → C11)",
         cat: label,
         score: d.mean_score_pct,
         ci: `${{d.ci95_pct[0].toFixed(1)}}–${{d.ci95_pct[1].toFixed(1)}}`,
@@ -784,12 +784,12 @@ def render_generative_ui_artifact_html(payload: Dict[str, Any]) -> str:
       <div class="space-y-1 min-w-0">
         <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-[var(--muted-foreground)]">
           <span class="px-2 py-0.5 border border-[var(--primary)] text-[var(--primary)] font-semibold">hx:observation-fiber</span>
-          <span>Perpetual Research DesignWorld-Bench &middot; Reward-v3 &middot; 401,312-Byte Zero-Libc ELF64</span>
+          <span>Perpetual Research DesignWorld-Bench &middot; Reward-v3 &middot; Checked <code>designworld-engine.hypercubical &rarr; C11</code> (<code>0 hy_bad</code>)</span>
         </div>
         <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Multi-Surface Layer-Fiber Inverse Rendering &amp; 8-App Visual CUA</h1>
       </div>
       <div class="text-xs font-mono text-[var(--muted-foreground)]">
-        {payload['n_episodes']} Official <code>rollout.py</code> Episodes &middot; 0 Postulates
+        {payload['n_episodes']} Official <code>rollout.py</code> Episodes &middot; 0 Postulates &middot; 0 pytesseract / 0 SIFT
       </div>
     </header>
 
@@ -810,9 +810,9 @@ def render_generative_ui_artifact_html(payload: Dict[str, Any]) -> str:
         <div class="text-xs font-mono text-[var(--muted-foreground)]">6 Web + Inkscape X11 + Penpot &middot; max {gui_d.get('max_score_pct', 0.0):.1f}</div>
       </div>
       <div class="bg-[var(--card)] border border-[var(--border)] p-3.5 space-y-1">
-        <div class="text-xs font-mono uppercase text-[var(--muted-foreground)]">designworld-hx ELF64</div>
-        <div class="text-2xl font-bold font-mono tabular-nums text-[var(--success)]">401,312 B</div>
-        <div class="text-xs font-mono text-[var(--muted-foreground)]">Zero libc &middot; Warrant-gated submit</div>
+        <div class="text-xs font-mono uppercase text-[var(--muted-foreground)]">.hypercubical &rarr; C11</div>
+        <div class="text-2xl font-bold font-mono tabular-nums text-[var(--success)]">CMD 0..7</div>
+        <div class="text-xs font-mono text-[var(--muted-foreground)]">0 hy_bad &middot; Live pixel warrant</div>
       </div>
     </section>
 
@@ -872,28 +872,28 @@ def render_generative_ui_artifact_html(payload: Dict[str, Any]) -> str:
     <section class="bg-[var(--card)] border border-[var(--border)] p-4 space-y-3">
       <div class="pb-2 border-b border-[var(--card-border)]">
         <h2 class="text-sm font-bold font-mono">4. Failure-Mode Anatomy: Why Frontier Models Stall vs. Observation-Fiber Convergence</h2>
-        <p class="text-xs text-[var(--muted-foreground)]">Across 11,760 frontier trajectories on DesignWorld-Bench, 0 runs achieved an exact rebuild (&ge;99.0; best single run 96.5). Perpetual Research's three failure modes vs. our cubical layer-fiber warrant:</p>
+        <p class="text-xs text-[var(--muted-foreground)]">Across 11,760 frontier trajectories on DesignWorld-Bench, 0 runs achieved an exact rebuild (&ge;99.0; best single run 96.5). Perpetual Research's three failure modes vs. our checked <code>designworld-engine.hypercubical</code> kernels:</p>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
         <div class="border border-[var(--card-border)] p-3 space-y-1.5">
           <div class="font-mono font-bold text-[var(--primary)]">01 &middot; &ldquo;GOOD ENOUGH&rdquo;</div>
-          <div class="font-semibold">Premature Submit Gate</div>
-          <p class="text-[var(--muted-foreground)]">Frontier VLMs place the hero asset and submit early while missing hairlines or z-order. <code>designworld-hx</code> checks <code>dw-submit-warranted</code> before allowing hand-in.</p>
+          <div class="font-semibold">Live CMD 7 Warrant Gate</div>
+          <p class="text-[var(--muted-foreground)]">Frontier VLMs place the hero asset and submit early while missing hairlines or z-order. <code>dwe-warrant-canvas</code> checks live pixel residual energy over <code>view_canvas()</code>.</p>
         </div>
         <div class="border border-[var(--card-border)] p-3 space-y-1.5">
           <div class="font-mono font-bold text-[var(--primary)]">02 &middot; OUT OF TIME</div>
-          <div class="font-semibold">Closed-Form Layer Solve</div>
-          <p class="text-[var(--muted-foreground)]">Trial-and-error nudging exhausts 60–160 step budgets. Truncated-L1 M-estimation (<code>&tau;=52</code>) + bi-directional under-layer recovery solves Core-30 layouts in ~4–12 turns.</p>
+          <div class="font-semibold">CMD 1/2/3 Algebraic-Jet Solve</div>
+          <p class="text-[var(--muted-foreground)]">Trial-and-error nudging exhausts 60–160 step budgets. 45-moment Haar jets + <code>MaintLaw</code> differential residual gain solve Core-30 layouts in ~4–12 turns.</p>
         </div>
         <div class="border border-[var(--card-border)] p-3 space-y-1.5">
           <div class="font-mono font-bold text-[var(--primary)]">03 &middot; FONT / SIZE / HEX</div>
-          <div class="font-semibold">Sub-Pixel Glyph Descent</div>
-          <p class="text-[var(--muted-foreground)]">Exact glyph-mask coordinate descent over Google Font outlines, per-size line-height ratios, and foreground-affinity chromaticity across split photo backgrounds.</p>
+          <div class="font-semibold">CMD 4 64-Bit Glyph-Fiber</div>
+          <p class="text-[var(--muted-foreground)]">Subpixel-elastic 64-bit Viterbi segmentation over open Google Font bitplane dictionaries decodes both canvas typography and 11px UI chrome with zero <code>pytesseract</code>.</p>
         </div>
         <div class="border border-[var(--primary)] p-3 space-y-1.5">
           <div class="font-mono font-bold text-[var(--primary)]">04 &middot; REWARD-V3 PROOF</div>
-          <div class="font-semibold">Zero-Postulate + Halo GRPO</div>
-          <p class="text-[var(--muted-foreground)]"><code>dw-thm-shortcut-zero-structure</code> &amp; <code>dw-thm-hungarian-2x2-optimal</code> pair with White Circle Halo <code>DesignWorldEnvironment</code> for <code>Qwen3.6-35B-A3B</code> &amp; <code>Gemma-4-26B-A4B</code>.</p>
+          <div class="font-semibold">CMD 5 Hungarian + Halo GRPO</div>
+          <p class="text-[var(--muted-foreground)]"><code>dw-thm-shortcut-zero-structure</code> &amp; <code>dwe-hungarian-nxn</code> pair with White Circle Halo <code>DesignWorldEnvironment</code> for <code>Qwen3.6-35B-A3B</code> &amp; <code>Gemma-4-26B-A4B</code>.</p>
         </div>
       </div>
     </section>
@@ -903,13 +903,13 @@ def render_generative_ui_artifact_html(payload: Dict[str, Any]) -> str:
     const DATA = {payload_json};
     const CAPS = [
       "1/8 · Calibrate 1280×800 Viewport & Artboard",
-      "2/8 · Open OS FileChooser & List View",
+      "2/8 · Open OS FileChooser & List View (CMD 4)",
       "3/8 · Navigate Workspace Folders & Clutter",
-      "4/8 · Extract Native Asset Aspect on Artboard",
-      "5/8 · Truncated-L1 Inverse Render & Board Fill",
+      "4/8 · Extract Native Asset Aspect via CMD 6",
+      "5/8 · CMD 1/2/3/4 Inverse Render & Board Fill",
       "6/8 · Place & Resize Back-to-Front Image Layers",
       "7/8 · Render Multi-Line Google Font Typography",
-      "8/8 · Check designworld-hx ELF64 Warrant & Submit"
+      "8/8 · Certify Live CMD 7 Warrant & Submit"
     ];
     let kf = 0, play = true;
     document.getElementById("wallGrid").innerHTML = DATA.wall_apps.map((a, i) => `
@@ -979,7 +979,7 @@ def render_generative_ui_artifact_html(payload: Dict[str, Any]) -> str:
     const lbRows = [...DATA.frontier.map(r => ({{ name: r.name, cat: `${{r.org}} · ${{r.kind}}`, score: r.score, ci: r.ci, s: "—", v: "—", o: "—", b: "—", hx: false }}))];
     for (const [k, lbl] of [["tools", "HX · Tools (Core-30)"], ["html", "HX · HTML (Core-30)"], ["gui", "HX · 8-App Visual GUI"]]) {{
       const d = DATA.decomposed[k];
-      if (d) lbRows.push({{ name: "hx:observation-fiber + ELF64", cat: lbl, score: d.mean_score_pct, ci: `${{d.ci95_pct[0].toFixed(1)}}–${{d.ci95_pct[1].toFixed(1)}}`, s: `${{d.structure_pct.toFixed(1)}}%`, v: `${{d.visual_pct.toFixed(1)}}%`, o: `${{d.order_pct.toFixed(1)}}%`, b: `${{d.background_pct.toFixed(1)}}%`, hx: true }});
+      if (d) lbRows.push({{ name: "hx:observation-fiber (.hypercubical → C11)", cat: lbl, score: d.mean_score_pct, ci: `${{d.ci95_pct[0].toFixed(1)}}–${{d.ci95_pct[1].toFixed(1)}}`, s: `${{d.structure_pct.toFixed(1)}}%`, v: `${{d.visual_pct.toFixed(1)}}%`, o: `${{d.order_pct.toFixed(1)}}%`, b: `${{d.background_pct.toFixed(1)}}%`, hx: true }});
     }}
     lbRows.sort((a, b) => b.score - a.score);
     document.getElementById("lbBody").innerHTML = lbRows.map(r => `

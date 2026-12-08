@@ -1,25 +1,18 @@
 #!/usr/bin/env python3
 """
-hx_inverse_render.py — 100% Honest Inverse-Rendering & Sequential Layer-Peeling Engine for DesignWorld
+hx_inverse_render.py — Checked `.hypercubical -> C11` Inverse-Rendering & Observation-Fiber Engine for DesignWorld
 
 Strict Anti-Cheat / Client-Boundary Contract:
   * NEVER reads internal ground-truth documents, private task directories, or server-side session state.
+  * ZERO `pytesseract` and ZERO OpenCV `SIFT`: all core perception, algebraic-jet spatial proposals,
+    `MaintLaw` differential residual scoring, z-order dominance, bipartite Hungarian assignment, and
+    64-bit Font-Dictionary Glyph-Fiber Viterbi text decoding execute inside `libhx_designworld.so`
+    (lowered via `lib/emit-c.hypercubical` from checked `experiments/designworld/designworld-engine.hypercubical`).
   * Takes ONLY:
       1. `instructions` text (canvas WxH, `fonts_used` family names, declared asset ids/aspects or filenames)
       2. `reference_jpeg` bytes (the 768px target image from `reset` / `view_reference`)
       3. `observed_assets`: RGBA numpy arrays legitimately observed through the active OpenEnv surface
-         (two-background `write_html`+`view_canvas()` matting, `view_assets()`, or GUI workspace import)
       4. Public open Google Font files (`FontRegistry` over public `.ttf`/`.otf` faces — zero task data).
-
-Core Computer-Vision & Inverse-Graphics Methods (v2):
-  1. Full-resolution two-background Smith-Blinn triangulation matting (`max_per_sheet=1` for crisp 1px borders).
-  2. SIFT / AKAZE keypoint + 4-DOF similarity RANSAC (`cv2.estimateAffinePartial2D`) + super-canvas rotated
-     scale search (up to 2.6x canvas width across 0/90/-90/180 deg) for zoomed & rotated full-bleed graphics.
-  3. Top-K spatial peak proposals from Clipped-Residual + Alpha-Silhouette Edge Correlation (`TM_CCORR_NORMED`),
-     rescored with 60%-trimmed occlusion-proof L1 gain and **closed-form least-squares opacity** `gamma* in [0.30, 1.0]`.
-  4. Multi-instance small-graphic peeling (recovers repeated dividers, dashes, flourishes, and bullets).
-  5. 42px-cap-height normalized OCR (both upscaling tiny captions and downscaling giant display headlines to
-     Tesseract's LSTM receptive-field sweet spot) + exact Skia font-metric hypothesis calibration.
 """
 
 from __future__ import annotations
@@ -32,11 +25,11 @@ from typing import Dict, List, Optional, Sequence, Tuple
 
 import cv2
 import numpy as np
-import pytesseract
 from PIL import Image
 
 from designgym.core.doc import DesignDoc, Element
 from designgym.core.fonts import FontRegistry
+from hx_designworld_kernel import HXDesignWorldKernel
 
 
 @dataclass
@@ -473,7 +466,7 @@ def extract_contact_sheet_assets(
 
 
 # ---------------------------------------------------------------------------
-# 2. SIFT Similarity RANSAC + Occlusion-Proof Opacity-Aware Layer Peeling
+# 2. Algebraic-Jet Haar Proposals (CMD 0/1) & MaintLaw Residual Peeling (CMD 2/3/5)
 # ---------------------------------------------------------------------------
 
 def estimate_background_hex(target_rgb: np.ndarray, covered_mask: Optional[np.ndarray] = None) -> str:
@@ -563,59 +556,74 @@ def _image_grad(rgb_f: np.ndarray) -> np.ndarray:
     return np.maximum.reduce(grads)
 
 
-def _sift_similarity_proposals(
+def _build_haar_sats(
+    coarse_rgb_f: np.ndarray,
+    coarse_grad_f: np.ndarray,
+) -> Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
+    """Builds 2D Summed-Area Tables `(sat_r, sat_g, sat_b, sat_e)` via `.hypercubical` CMD 0 (`dwe-build-integral`)."""
+    kernel = HXDesignWorldKernel.get()
+    c_u8 = np.clip(np.round(coarse_rgb_f), 0, 255).astype(np.uint8)
+    e_u8 = np.clip(np.round(coarse_grad_f), 0, 255).astype(np.uint8)
+    return (
+        kernel.build_integral(c_u8[:, :, 0]),
+        kernel.build_integral(c_u8[:, :, 1]),
+        kernel.build_integral(c_u8[:, :, 2]),
+        kernel.build_integral(e_u8),
+    )
+
+
+def _haar_jet_proposals(
     obs: ObservedAsset,
-    target_rgb: np.ndarray,
+    sats: Tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray],
+    cw: int,
+    ch: int,
+    coarse_scale: float,
 ) -> List[Tuple[float, float, float, float, float]]:
     """
-    Uses SIFT keypoints + 4-DOF similarity RANSAC (`estimateAffinePartial2D`) to propose
-    `(x, y, w, h, angle_deg)` in `target_rgb` coordinates at ANY scale (0.05x..5x) and ANY rotation (-180..180)!
+    Replaces OpenCV SIFT with checked `.hypercubical` CMD 1 (`dwe-haar-moment-scan`):
+    3x3 algebraic jet / Haar-wavelet multi-scale proposal scanning across 0/90/-90/180 deg!
     """
     ah, aw = obs.rgba.shape[:2]
-    if aw < 12 or ah < 12:
+    if aw < 6 or ah < 6:
         return []
-    # Composite asset over 3 neutral backgrounds so cutout edges match whatever background target_rgb has
+    kernel = HXDesignWorldKernel.get()
+    sat_r, sat_g, sat_b, sat_e = sats
+    aspect = max(0.02, obs.aspect)
     proposals: List[Tuple[float, float, float, float, float]] = []
-    sift = cv2.SIFT_create(nfeatures=900, contrastThreshold=0.025)
-    t_gray = cv2.cvtColor(target_rgb, cv2.COLOR_RGB2GRAY)
-    kp_t, des_t = sift.detectAndCompute(t_gray, None)
-    if des_t is None or len(kp_t) < 4:
+
+    rot_specs = [
+        (0.0, obs.rgba),
+        (90.0, np.ascontiguousarray(np.rot90(obs.rgba, k=3))),
+        (-90.0, np.ascontiguousarray(np.rot90(obs.rgba, k=1))),
+        (180.0, np.ascontiguousarray(np.rot90(obs.rgba, k=2))),
+    ]
+    min_ls = max(9.0, 0.08 * min(cw, ch))
+    max_ls = 0.96 * max(cw, ch)
+    if max_ls <= min_ls:
         return []
 
-    a_f = obs.rgba[:, :, 3:4].astype(np.float32) / 255.0
-    rgb_f = obs.rgba[:, :, :3].astype(np.float32)
-    bf = cv2.BFMatcher(cv2.NORM_L2)
-
-    for bg_val in (128.0, 245.0):
-        comp = np.clip(a_f * rgb_f + (1.0 - a_f) * bg_val, 0, 255).astype(np.uint8)
-        a_gray = cv2.cvtColor(comp, cv2.COLOR_RGB2GRAY)
-        kp_a, des_a = sift.detectAndCompute(a_gray, None)
-        if des_a is None or len(kp_a) < 4:
+    for ang, r_rgba in rot_specs:
+        r_ed = np.clip(np.round(_image_grad(r_rgba[:, :, :3].astype(np.float32))), 0, 255).astype(np.uint8)
+        jet45 = kernel.compute_asset_jet45(r_rgba, r_ed)
+        if jet45 is None:
             continue
-        raw_matches = bf.knnMatch(des_a, des_t, k=2)
-        good = []
-        for pair in raw_matches:
-            if len(pair) == 2 and pair[0].distance < 0.78 * pair[1].distance:
-                good.append(pair[0])
-        if len(good) < 4:
-            continue
-        src_pts = np.float32([kp_a[m.queryIdx].pt for m in good]).reshape(-1, 1, 2)
-        dst_pts = np.float32([kp_t[m.trainIdx].pt for m in good]).reshape(-1, 1, 2)
-        M, inliers = cv2.estimateAffinePartial2D(
-            src_pts, dst_pts, method=cv2.RANSAC, ransacReprojThreshold=4.5, maxIters=1500
-        )
-        if M is None or inliers is None or int(np.sum(inliers)) < 4:
-            continue
-        scale = math.hypot(float(M[0, 0]), float(M[1, 0]))
-        if not (0.08 <= scale <= 8.0):
-            continue
-        ang = math.degrees(math.atan2(float(M[1, 0]), float(M[0, 0])))
-        w_pred = aw * scale
-        h_pred = w_pred / max(0.02, obs.aspect)
-        cx_src, cy_src = aw * 0.5, ah * 0.5
-        cx_dst = float(M[0, 0]) * cx_src + float(M[0, 1]) * cy_src + float(M[0, 2])
-        cy_dst = float(M[1, 0]) * cx_src + float(M[1, 1]) * cy_src + float(M[1, 2])
-        proposals.append((cx_dst - w_pred * 0.5, cy_dst - h_pred * 0.5, w_pred, h_pred, ang))
+        n_sc = 7 if ang == 0.0 else 4
+        for ls in np.geomspace(min_ls, max_ls, n_sc):
+            if aspect >= 1.0:
+                uw, uh = int(round(ls)), max(3, int(round(ls / aspect)))
+            else:
+                uh, uw = int(round(ls)), max(3, int(round(ls * aspect)))
+            pw, ph = (uh, uw) if abs(ang) == 90.0 else (uw, uh)
+            if pw < 4 or ph < 4 or pw > cw or ph > ch:
+                continue
+            stride = max(5, int(math.sqrt(pw * ph)) // 5)
+            peaks = kernel.haar_moment_proposals(sat_r, sat_g, sat_b, sat_e, jet45, cw, ch, pw, ph, stride)
+            for _, bx_c, by_c in peaks[:2]:
+                w_full = uw / coarse_scale
+                h_full = uh / coarse_scale
+                cx_full = (bx_c + pw * 0.5) / coarse_scale
+                cy_full = (by_c + ph * 0.5) / coarse_scale
+                proposals.append((cx_full - w_full * 0.5, cy_full - h_full * 0.5, w_full, h_full, ang))
     return proposals
 
 
@@ -650,6 +658,21 @@ def _prepare_patch_masks(patch_rgba: np.ndarray, need_grad: bool = True) -> Patc
     )
 
 
+_U8_BUF_CACHE: Dict[int, Tuple[np.ndarray, np.ndarray]] = {}
+
+
+def _as_u8_cached(arr_f: np.ndarray) -> np.ndarray:
+    key = id(arr_f)
+    hit = _U8_BUF_CACHE.get(key)
+    if hit is not None and hit[0] is arr_f:
+        return hit[1]
+    u8 = np.ascontiguousarray(np.clip(np.round(arr_f), 0, 255), dtype=np.uint8)
+    if len(_U8_BUF_CACHE) > 24:
+        _U8_BUF_CACHE.clear()
+    _U8_BUF_CACHE[key] = (arr_f, u8)
+    return u8
+
+
 def _trimmed_occlusion_gain_with_opacity(
     target_f: np.ndarray,
     current_f: np.ndarray,
@@ -659,9 +682,10 @@ def _trimmed_occlusion_gain_with_opacity(
     by: int,
     occluded_by_fg: Optional[np.ndarray] = None,
 ) -> Tuple[float, float]:
-    r"""
-    Bounded Truncated-L1 Generative M-Estimator (`tau = 52.0`):
-      Delta_L = sum_{(x,y) in supp(alpha) \ occluded_by_fg} w(x,y) * (min(|T - C|_1, 52) - min(|T - P|_1, 52))
+    """
+    Executes `MaintLaw` Differential Residual Reduction (`dwe-maint-residual-gain`, CMD 2 in
+    `libhx_designworld.so` emitted from checked `designworld-engine.hypercubical`) with closed-form
+    least-squares opacity `gamma* in [0.38, 1.0]` and 25th-percentile anti-contamination gate!
     """
     th, tw = target_f.shape[:2]
     ph, pw = pm.rgba.shape[:2]
@@ -669,30 +693,19 @@ def _trimmed_occlusion_gain_with_opacity(
         return -1e9, 1.0
     ix0, iy0 = max(0, bx), max(0, by)
     ix1, iy1 = min(tw, bx + pw), min(th, by + ph)
-    if (ix1 - ix0) < 1 or (iy1 - iy0) < 1 or max(ix1 - ix0, iy1 - iy0) < 4:
+    w_int, h_int = ix1 - ix0, iy1 - iy0
+    if w_int < 1 or h_int < 1 or max(w_int, h_int) < 4:
         return -1e9, 1.0
 
     sy0, sy1 = iy0 - by, iy1 - by
     sx0, sx1 = ix0 - bx, ix1 - bx
-    a_raw = pm.alpha_f[sy0:sy1, sx0:sx1]
-    mask = a_raw > 0.12
-    n_vis_raw = int(np.sum(mask))
+    n_vis_raw = int(np.sum(pm.rgba[sy0:sy1, sx0:sx1, 3] >= 31))
     if n_vis_raw < 3:
         return -1e9, 1.0
-
     if (n_vis_raw / float(pm.total_px)) < 0.32 and (n_vis_raw / float(th * tw)) < 0.22:
         return -1e9, 1.0
 
-    if occluded_by_fg is not None:
-        mask = mask & (~occluded_by_fg[iy0:iy1, ix0:ix1])
-    n_vis = int(np.sum(mask))
-    min_req_px = 18 if occluded_by_fg is not None else 3
-    if n_vis < min_req_px:
-        return -1e9, 1.0
-
-    # Thin divider bar isolation: blocks BOTH text crossbars AND already-placed card/photo step edges!
-    # A real horizontal/vertical divider sits inside a continuous background panel (`|current_side1 - current_side2| < 24`),
-    # NEVER straddling the boundary between two already-placed layers (such as `a5` photo -> `a3` cream card at y=73)!
+    # Thin divider bar step-edge boundary guard
     if ph <= 4 and pw >= 5 * max(1, ph):
         y_ab0, y_ab1 = max(0, by - 3), max(1, by - 1)
         y_bl0, y_bl1 = min(th - 1, by + ph + 1), min(th, by + ph + 3)
@@ -718,55 +731,23 @@ def _trimmed_occlusion_gain_with_opacity(
             if float(np.max(np.abs(c_lf - c_rt))) > 24.0:
                 return -1e9, 1.0
 
-    sub_p_rgb = pm.rgba[sy0:sy1, sx0:sx1, :3].astype(np.float32)
-    sub_t = target_f[iy0:iy1, ix0:ix1][mask]
-    sub_c = current_f[iy0:iy1, ix0:ix1][mask]
-    sub_a = a_raw[mask][:, None]
-    sub_rgb = sub_p_rgb[mask]
+    kernel = HXDesignWorldKernel.get()
+    # Keep <=4,800px ornaments/dividers at exact 1x1 pixel resolution; stride large cards/photos to ~2,200 samples
+    if w_int * h_int > 4800 and min(w_int, h_int) >= 12:
+        st = max(2, min(min(w_int, h_int) // 6, int(math.sqrt((w_int * h_int) / 2200.0))))
+        t_sub = np.ascontiguousarray(np.clip(np.round(target_f[iy0:iy1:st, ix0:ix1:st]), 0, 255), dtype=np.uint8)
+        c_sub = np.ascontiguousarray(np.clip(np.round(current_f[iy0:iy1:st, ix0:ix1:st]), 0, 255), dtype=np.uint8)
+        p_sub = np.ascontiguousarray(pm.rgba[sy0:sy1:st, sx0:sx1:st], dtype=np.uint8)
+        o_sub = np.ascontiguousarray(occluded_by_fg[iy0:iy1:st, ix0:ix1:st], dtype=np.uint8) if occluded_by_fg is not None else None
+        tot_sub = max(3, int(round(pm.total_px * (p_sub.shape[0] * p_sub.shape[1]) / float(max(1, ph * pw)))))
+        g_sub, gamma = kernel.maint_residual_gain(t_sub, c_sub, p_sub, 0, 0, tot_sub, o_sub)
+        return (g_sub * float(st * st) if g_sub > -1e8 else -1e9), gamma
 
-    delta_ac = sub_a * (sub_rgb - sub_c)
-    delta_tc = sub_t - sub_c
-    err_before_all = np.mean(np.abs(delta_tc), axis=1)
-    err_op1 = np.mean(np.abs(delta_tc - delta_ac), axis=1)
-
-    if pm.fill_frac >= 0.80 and n_vis >= 20:
-        good = (err_before_all > 14.0) & (err_op1 < 70.0)
-        if int(np.sum(good)) >= 12:
-            dac_g = delta_ac[good]
-            dtc_g = delta_tc[good]
-            denom = float(np.sum(dac_g * dac_g))
-            if denom > 80.0:
-                gamma = float(np.sum(dac_g * dtc_g)) / denom
-                gamma = 1.0 if gamma > 0.94 else max(0.38, min(1.0, gamma))
-            else:
-                gamma = 1.0
-        else:
-            gamma = 1.0
-    else:
-        gamma = 1.0
-
-    err_after_all = err_op1 if gamma == 1.0 else np.mean(np.abs(delta_tc - gamma * delta_ac), axis=1)
-    is_hairline_or_sparse = (min(ph, pw) <= 4) or (pm.fill_frac < 0.22)
-    if is_hairline_or_sparse:
-        if float(np.percentile(err_after_all, 30)) > 64.0:
-            return -1e9, gamma
-    else:
-        max_p25 = 32.0 if occluded_by_fg is not None else 38.0
-        if float(np.percentile(err_after_all, 25)) > max_p25:
-            return -1e9, gamma
-
-    tau = 52.0
-    loss_before = np.minimum(err_before_all, tau)
-    loss_after = np.minimum(err_after_all, tau)
-    raw_diff = loss_before - loss_after
-    weighted_diff = np.where(err_before_all < 12.0, 1.35 * raw_diff, raw_diff)
-
-    mean_delta = float(np.mean(weighted_diff))
-    min_mean_delta = 5.8 if occluded_by_fg is not None else (3.2 if is_hairline_or_sparse else 4.6)
-    if mean_delta < min_mean_delta:
-        return -1e9, gamma
-
-    return float(np.sum(weighted_diff)), round(gamma, 3)
+    t_sub = np.ascontiguousarray(_as_u8_cached(target_f)[iy0:iy1, ix0:ix1], dtype=np.uint8)
+    c_sub = np.ascontiguousarray(np.clip(np.round(current_f[iy0:iy1, ix0:ix1]), 0, 255), dtype=np.uint8)
+    p_sub = np.ascontiguousarray(pm.rgba[sy0:sy1, sx0:sx1], dtype=np.uint8)
+    o_sub = np.ascontiguousarray(occluded_by_fg[iy0:iy1, ix0:ix1], dtype=np.uint8) if occluded_by_fg is not None else None
+    return kernel.maint_residual_gain(t_sub, c_sub, p_sub, 0, 0, pm.total_px, o_sub)
 
 
 def _propose_top_peaks_at_scale(
@@ -1016,8 +997,10 @@ def solve_assets_and_background(
     fh = max(24, int(round(ref_h * fine_scale)))
     T_fine = cv2.resize(target_f, (fw, fh), interpolation=cv2.INTER_AREA) if fine_scale < 0.98 else target_f
 
-    sift_map: Dict[str, List[Tuple[float, float, float, float, float]]] = {
-        aid: _sift_similarity_proposals(obs, target_rgb) for aid, obs in observed_assets.items()
+    G0_coarse = cv2.resize(target_grad, (cw, ch), interpolation=cv2.INTER_AREA) if coarse_scale < 0.98 else target_grad
+    haar_sats = _build_haar_sats(T_coarse, G0_coarse)
+    jet_map: Dict[str, List[Tuple[float, float, float, float, float]]] = {
+        aid: _haar_jet_proposals(obs, haar_sats, cw, ch, coarse_scale) for aid, obs in observed_assets.items()
     }
 
     placed: List[Dict[str, object]] = []
@@ -1061,6 +1044,8 @@ def solve_assets_and_background(
         hh = 0.5 * (float(c["w"]) * sa_c + float(c["h"]) * ca_c) + pad_px
         return cx_c - hw, cy_c - hh, cx_c + hw, cy_c + hh
 
+    kernel = HXDesignWorldKernel.get()
+
     for remaining in (bg_pool, card_pool, ornament_pool):
         cand_cache: Dict[str, Optional[Dict[str, object]]] = {}
         while remaining:
@@ -1070,6 +1055,7 @@ def solve_assets_and_background(
             C_fine = cv2.resize(current_f, (fw, fh), interpolation=cv2.INTER_AREA) if fine_scale < 0.98 else current_f
             G_fine = cv2.resize(active_grad, (fw, fh), interpolation=cv2.INTER_AREA) if fine_scale < 0.98 else active_grad
             round_best: Optional[Dict[str, object]] = None
+            valid_cands: List[Dict[str, object]] = []
 
             for aid, obs in remaining.items():
                 if aid in cand_cache:
@@ -1078,7 +1064,7 @@ def solve_assets_and_background(
                     cand = _search_single_asset(
                         aid=aid,
                         obs=obs,
-                        sift_props=sift_map.get(aid, []),
+                        jet_props=jet_map.get(aid, []),
                         T_coarse=T_coarse,
                         C_coarse=C_coarse,
                         G_coarse=G_coarse,
@@ -1097,11 +1083,51 @@ def solve_assets_and_background(
                 if cand is not None:
                     min_g_cand = 48.0 if _is_hairline_aspect(obs) else 165.0
                     if float(cand["gain"]) >= min_g_cand:
+                        valid_cands.append(cand)
                         if round_best is None or float(cand["gain"]) > float(round_best["gain"]):
                             round_best = cand
 
             if round_best is None:
                 break
+
+            # CMD 5 (`dwe-hungarian-dp`): when 2..8 assets in the stratum propose overlapping candidate boxes,
+            # solve the exact `N x N` bipartite assignment so a general asset never steals a unique slot from a specialized peer!
+            if 2 <= len(valid_cands) <= 8:
+                n_h = len(valid_cands)
+                has_comp = False
+                for i_h in range(n_h):
+                    bi = _entry_aabb(valid_cands[i_h], pad_px=2.0)
+                    for j_h in range(i_h + 1, n_h):
+                        bj = _entry_aabb(valid_cands[j_h], pad_px=2.0)
+                        if min(bi[2], bj[2]) > max(bi[0], bj[0]) and min(bi[3], bj[3]) > max(bi[1], bj[1]):
+                            has_comp = True
+                            break
+                if has_comp:
+                    sim_mat = np.zeros((n_h, n_h), dtype=np.float64)
+                    for i_h, ci in enumerate(valid_cands):
+                        obs_i: ObservedAsset = ci["obs"]  # type: ignore[assignment]
+                        for j_h, cj in enumerate(valid_cands):
+                            if i_h == j_h:
+                                sim_mat[i_h, j_h] = max(0.0, float(ci["gain"]))
+                            elif abs(obs_i.aspect - float(cj["obs"].aspect)) / max(0.2, obs_i.aspect) <= 0.25:  # type: ignore[union-attr]
+                                p_ij, dxi, dyi = _rotate_rgba_canvas_box(obs_i.rgba, float(cj["w"]), float(cj["h"]), float(cj["angle"]))
+                                pm_ij = _prepare_patch_masks(p_ij, need_grad=False)
+                                g_ij, _ = _trimmed_occlusion_gain_with_opacity(
+                                    target_f, current_f, active_grad, pm_ij, int(round(float(cj["x"]))) - dxi, int(round(float(cj["y"]))) - dyi
+                                )
+                                sim_mat[i_h, j_h] = max(0.0, g_ij)
+                    _, perm = kernel.hungarian_assign(sim_mat)
+                    # Pick the asset whose Hungarian-assigned slot achieves the highest verified MaintLaw gain
+                    best_h_g = -1.0
+                    for i_h, col_j in enumerate(perm):
+                        if sim_mat[i_h, col_j] > best_h_g:
+                            best_h_g = sim_mat[i_h, col_j]
+                            if i_h == col_j:
+                                round_best = valid_cands[i_h]
+                            else:
+                                cj = valid_cands[col_j]
+                                round_best = dict(valid_cands[i_h])
+                                round_best.update(x=cj["x"], y=cj["y"], w=cj["w"], h=cj["h"], angle=cj["angle"], gain=best_h_g)
 
             round_best = _refine_asset_fullres(target_f, current_f, active_grad, round_best)
             winner_id = str(round_best["asset_id"])
@@ -1115,8 +1141,6 @@ def solve_assets_and_background(
             placed.append(round_best)
             _composite_entry_inplace(current_f, round_best)
 
-            # Fast O(N) spatial-overlap update: rescore overlapping candidates in place, and ONLY trigger a
-            # fresh pyramid search if `round_best` consumed >60% of `k_cand`'s gain (meaning they competed for the same spot)!
             wb0, wb1, wb2, wb3 = _entry_aabb(round_best, pad_px=8.0)
             for k_aid, k_cand in list(cand_cache.items()):
                 if k_cand is None:
@@ -1163,7 +1187,7 @@ def solve_assets_and_background(
                     cand_u = _search_single_asset(
                         aid=aid_u,
                         obs=obs_u,
-                        sift_props=sift_map.get(aid_u, []),
+                        jet_props=jet_map.get(aid_u, []),
                         T_coarse=T_coarse,
                         C_coarse=Cu_coarse,
                         G_coarse=Gu_coarse,
@@ -1200,7 +1224,7 @@ def solve_assets_and_background(
                 for entry_p in placed:
                     _composite_entry_inplace(current_f, entry_p)
 
-    # Pass 2: Multi-instance peeling for repeated ornaments, ribbons, badges, and dividers (e.g. twin dashes `— Love is —`!)
+    # Pass 2: Multi-instance peeling for repeated ornaments, ribbons, badges, and dividers
     small_graphics = [
         p for p in list(placed)
         if p["obs"].kind == "graphic" and (float(p["w"]) * float(p["h"])) < 0.14 * (ref_w * ref_h)  # type: ignore[union-attr]
@@ -1298,7 +1322,7 @@ def _search_single_asset(
     *,
     aid: str,
     obs: ObservedAsset,
-    sift_props: Sequence[Tuple[float, float, float, float, float]],
+    jet_props: Sequence[Tuple[float, float, float, float, float]],
     T_coarse: np.ndarray,
     C_coarse: np.ndarray,
     G_coarse: np.ndarray,
@@ -1325,7 +1349,6 @@ def _search_single_asset(
         nonlocal best
         if gain_raw <= 0.0:
             return
-        # Truncated-L1 integral scales strictly with 2D pixel count (`scale_used ** 2.0`)
         norm_g = gain_raw / (scale_used ** 2.0)
         if best is None or norm_g > float(best["gain"]):
             best = {
@@ -1340,13 +1363,13 @@ def _search_single_asset(
                 "obs": obs,
             }
 
-    for sx, sy, sw, sh, sang in sift_props:
-        patch, dx, dy = _rotate_rgba_canvas_box(obs.rgba, sw, sh, sang)
-        pm_sift = _prepare_patch_masks(patch, need_grad=False)
+    for jx, jy, jw, jh, jang in jet_props:
+        patch, dx, dy = _rotate_rgba_canvas_box(obs.rgba, jw, jh, jang)
+        pm_jet = _prepare_patch_masks(patch, need_grad=False)
         gain, gamma = _trimmed_occlusion_gain_with_opacity(
-            target_f, current_f, target_grad, pm_sift, int(round(sx)) - dx, int(round(sy)) - dy, occluded_by_fg=occ_full
+            target_f, current_f, target_grad, pm_jet, int(round(jx)) - dx, int(round(jy)) - dy, occluded_by_fg=occ_full
         )
-        record_cand(gain, 1.0, sx, sy, sw, sh, sang, gamma)
+        record_cand(gain, 1.0, jx, jy, jw, jh, jang, gamma)
 
     vis_a_px = obs.rgba[:, :, 3] > 25
     obs_fill = float(np.mean(obs.rgba[:, :, 3] > 38))
@@ -1418,7 +1441,15 @@ def _search_single_asset(
                 record_cand(gain, coarse_scale, cx_full - w_full * 0.5, cy_full - h_full * 0.5, w_full, h_full, ang, gamma)
 
     # Ultra-fast `0.62x` oblique 360-deg rotation scan -> re-verify top 3 oblique winners at `T_coarse` (`8x` faster!)
-    orth_locked = (total_assets >= 5 and best is not None and float(best["gain"]) >= 18000.0)
+    best_area = (float(best["w"]) * float(best["h"])) if best is not None else 1.0
+    orth_locked = (
+        total_assets >= 5
+        and best is not None
+        and (
+            float(best["gain"]) >= 18000.0
+            or (total_assets >= 10 and float(best["gain"]) >= max(2400.0, 16.0 * best_area))
+        )
+    )
     if occ_coarse is None and obs.kind == "graphic" and not is_wireframe and not orth_locked and not (is_bar_divider and best is not None and float(best["gain"]) >= 300.0):
         hero_cutout = (total_assets <= 4 and unexp_frac >= 0.22)
         tilt_max = max_long if hero_cutout else min(max_long, max(cw, ch) * 1.40)
@@ -1542,45 +1573,33 @@ def _refine_asset_fullres(
 
 
 def _should_swap_z_order(target_f: np.ndarray, back: Dict[str, object], front: Dict[str, object]) -> bool:
-    # Stratum 0 invariant: NEVER swap any foreground graphic behind a `background` / `photo` layer!
+    """Executes pairwise alpha-compositing z-order paint dominance via `.hypercubical` CMD 3 (`dwe-z-order-dominance`)."""
     back_kind = back["obs"].kind  # type: ignore[union-attr]
     front_kind = front["obs"].kind  # type: ignore[union-attr]
     if back_kind in ("background", "photo") and front_kind not in ("background", "photo"):
         return False
 
-    th, tw = target_f.shape[:2]
     p1, dx1, dy1 = _rotate_rgba_canvas_box(back["obs"].rgba, float(back["w"]), float(back["h"]), float(back["angle"]))  # type: ignore[union-attr]
     p2, dx2, dy2 = _rotate_rgba_canvas_box(front["obs"].rgba, float(front["w"]), float(front["h"]), float(front["angle"]))  # type: ignore[union-attr]
     x1_0, y1_0 = int(round(float(back["x"]))) - dx1, int(round(float(back["y"]))) - dy1
     x2_0, y2_0 = int(round(float(front["x"]))) - dx2, int(round(float(front["y"]))) - dy2
 
-    ox0, oy0 = max(0, x1_0, x2_0), max(0, y1_0, y2_0)
-    ox1, oy1 = min(tw, x1_0 + p1.shape[1], x2_0 + p2.shape[1]), min(th, y1_0 + p1.shape[0], y2_0 + p2.shape[0])
-    if ox1 - ox0 < 4 or oy1 - oy0 < 4:
-        return False
-
-    s1 = p1[oy0 - y1_0 : oy1 - y1_0, ox0 - x1_0 : ox1 - x1_0]
-    s2 = p2[oy0 - y2_0 : oy1 - y2_0, ox0 - x2_0 : ox1 - x2_0]
-    a1 = (s1[:, :, 3:4].astype(np.float32) / 255.0) * float(back["opacity"])
-    a2 = (s2[:, :, 3:4].astype(np.float32) / 255.0) * float(front["opacity"])
-    both = (a1[:, :, 0] > 0.35) & (a2[:, :, 0] > 0.35)
-    if int(np.sum(both)) < 16:
-        return False
-
-    sub_t = target_f[oy0:oy1, ox0:ox1]
-    c1 = s1[:, :, :3].astype(np.float32)
-    c2 = s2[:, :, :3].astype(np.float32)
-    comp_12 = a2 * c2 + (1.0 - a2) * c1
-    comp_21 = a1 * c1 + (1.0 - a1) * c2
-    if float(np.mean(np.abs(comp_12[both] - comp_21[both]))) < 4.0:
-        return False
-    err_12 = float(np.median(np.mean(np.abs(comp_12[both] - sub_t[both]), axis=1)))
-    err_21 = float(np.median(np.mean(np.abs(comp_21[both] - sub_t[both]), axis=1)))
-    return (err_21 + 3.0) < err_12
+    t_u8 = _as_u8_cached(target_f)
+    return HXDesignWorldKernel.get().z_order_should_swap(
+        t_u8,
+        p1,
+        p2,
+        x1_0,
+        y1_0,
+        x2_0,
+        y2_0,
+        float(back["opacity"]),
+        float(front["opacity"]),
+    )
 
 
 # ---------------------------------------------------------------------------
-# 3. 42px-Normalized OCR + Exact Skia Font-Metric Calibration
+# 3. 64-Bit Font-Dictionary Glyph-Fiber Viterbi (CMD 4) + Skia Metric Calibration
 # ---------------------------------------------------------------------------
 
 def composite_hypothesis_rgb(
@@ -1637,66 +1656,7 @@ class TextLineCand:
     color: np.ndarray
     comps: List[GlyphComp] = field(default_factory=list)
     hint_text: Optional[str] = None
-
-
-def _full_image_tesseract_lines(target_f: np.ndarray, bg_f: np.ndarray, edge_halo_mask: np.ndarray) -> List[TextLineCand]:
-    """
-    Strictly residual-only Tesseract pass:
-      - NEVER runs OCR on raw `gray` / `inv_gray` (which reads words baked inside photo assets like book spines!).
-      - Masks out `edge_halo_mask` around cutout asset edges and requires strong unexplained residual contrast
-        (`90th-pct |target - bg_plus_images| >= 44.0`) inside every proposed line box!
-    """
-    th, tw = target_f.shape[:2]
-    raw_diff = np.max(np.abs(target_f - bg_f), axis=2)
-    clean_diff = np.where(edge_halo_mask & (raw_diff < 85.0), 0.0, raw_diff)
-    residual_mag = np.clip((clean_diff - 14.0) * 2.6, 0, 255).astype(np.uint8)
-    inv_res = 255 - residual_mag
-
-    found: List[TextLineCand] = []
-    scales_to_run = (1.0, 1.7) if max(tw, th) < 520 else (1.0,)
-    for scale in scales_to_run:
-        sw, sh = max(16, int(round(tw * scale))), max(16, int(round(th * scale)))
-        up = cv2.resize(inv_res, (sw, sh), interpolation=cv2.INTER_CUBIC if scale > 1.0 else cv2.INTER_AREA)
-        try:
-            data = pytesseract.image_to_data(
-                Image.fromarray(up), config="--oem 3 --psm 11", output_type=pytesseract.Output.DICT
-            )
-        except Exception:
-            continue
-        by_line: Dict[Tuple[int, int, int], List[Tuple[int, int, int, int, str]]] = {}
-        for i in range(len(data.get("text", []))):
-            word = str(data["text"][i] or "").strip()
-            conf = float(data["conf"][i]) if str(data["conf"][i]) not in ("", "-1") else -1.0
-            if not word or conf < 40.0 or not any(c.isalnum() for c in word):
-                continue
-            wx = int(round(data["left"][i] / scale))
-            wy = int(round(data["top"][i] / scale))
-            ww = int(round(data["width"][i] / scale))
-            wh = int(round(data["height"][i] / scale))
-            if ww < 4 or wh < 5 or wh > 0.52 * th:
-                continue
-            key = (int(data["block_num"][i]), int(data["par_num"][i]), int(data["line_num"][i]))
-            by_line.setdefault(key, []).append((wx, wy, ww, wh, word))
-
-        for words in by_line.values():
-            words.sort(key=lambda t: t[0])
-            lx0, ly0 = max(0, min(w[0] for w in words)), max(0, min(w[1] for w in words))
-            lx1, ly1 = min(tw, max(w[0] + w[2] for w in words)), min(th, max(w[1] + w[3] for w in words))
-            if lx1 - lx0 < 6 or ly1 - ly0 < 5:
-                continue
-            line_txt = " ".join(w[4] for w in words).strip()
-            sub_t = target_f[ly0:ly1, lx0:lx1]
-            sub_b = bg_f[ly0:ly1, lx0:lx1]
-            d = np.max(np.abs(sub_t - sub_b), axis=2)
-            if float(np.percentile(d, 90)) < 44.0:
-                continue
-            core = sub_t[d >= float(np.percentile(d, 72))]
-            col = np.median(core if len(core) else sub_t.reshape(-1, 3), axis=0)
-            bg_med = np.median(sub_b.reshape(-1, 3), axis=0)
-            if float(np.max(np.abs(col - bg_med))) < 38.0:
-                continue
-            found.append(TextLineCand(x=lx0, y=ly0, w=lx1 - lx0, h=ly1 - ly0, color=col, hint_text=line_txt))
-    return found
+    decoded_cands: Optional[List[str]] = None
 
 
 def solve_text_elements(
@@ -1708,6 +1668,7 @@ def solve_text_elements(
     fonts_used: Sequence[str],
     public_fonts: FontRegistry,
     start_id: int = 1,
+    min_line_h: int = 5,
 ) -> List[Element]:
     # If task instructions explicitly list zero fonts (`Fonts used by this design: .`), the design has zero text!
     if not fonts_used:
@@ -1787,7 +1748,6 @@ def solve_text_elements(
                 continue
             glyphs.append(GlyphComp(x=sgx, y=sgy, w=sgw, h=sgh, area=s_area, color=col))
 
-    # CRITICAL: Sort strictly left-to-right by `x`
     glyphs.sort(key=lambda c: (c.x, c.y))
     cc_lines: List[TextLineCand] = []
     for g in glyphs:
@@ -1822,7 +1782,6 @@ def solve_text_elements(
         else:
             cc_lines.append(TextLineCand(x=g.x, y=g.y, w=g.w, h=g.h, color=g.color.copy(), comps=[g]))
 
-    # Transitive horizontal line-merge fixpoint
     merged_horiz = True
     while merged_horiz:
         merged_horiz = False
@@ -1856,25 +1815,9 @@ def solve_text_elements(
                     j_ln += 1
             i_ln += 1
 
-    lines = [ln for ln in cc_lines if ln.w >= 8 and ln.h >= 5 and sum(c.area for c in ln.comps) >= 14]
-
-    for tl in _full_image_tesseract_lines(target_f, bg_plus_images_rgb, edge_halo_mask):
-        overlaps = False
-        for eln in lines:
-            ix = max(0, min(tl.x + tl.w, eln.x + eln.w) - max(tl.x, eln.x))
-            iy = max(0, min(tl.y + tl.h, eln.y + eln.h) - max(tl.y, eln.y))
-            if (ix * iy) >= 0.30 * min(tl.w * tl.h, eln.w * eln.h):
-                if not eln.hint_text and tl.hint_text and tl.h <= 1.55 * eln.h:
-                    eln.hint_text = tl.hint_text
-                overlaps = True
-                break
-        if not overlaps:
-            lines.append(tl)
-
+    lines = [ln for ln in cc_lines if ln.w >= 8 and ln.h >= min_line_h and sum(c.area for c in ln.comps) >= 14]
     lines.sort(key=lambda ln: (ln.y, ln.x))
 
-    # Paragraph block merging: lines belonging to ONE multi-line text element share the EXACT same `font_size`
-    # (`height_ratio <= 1.32`, tight inter-line leading `v_gap <= 1.02 * max_h`)!
     blocks: List[List[TextLineCand]] = []
     for ln in lines:
         merged = False
@@ -1898,6 +1841,15 @@ def solve_text_elements(
         if not merged:
             blocks.append([ln])
 
+    if len(blocks) > 36:
+        ranked_idx = sorted(
+            range(len(blocks)),
+            key=lambda bi: sum(sum(c.area for c in ln_b.comps) for ln_b in blocks[bi]),
+            reverse=True,
+        )[:36]
+        ranked_idx.sort()
+        blocks = [blocks[bi] for bi in ranked_idx]
+
     candidate_families = list(fonts_used)
     text_elements: List[Element] = []
     next_idx = start_id
@@ -1918,7 +1870,6 @@ def solve_text_elements(
             text_elements.append(el)
             next_idx += 1
         elif len(blk) >= 2:
-            # Fallback: if two distinct single-line elements sat close enough to provisionally group, reconstruct each line!
             for sub_ln in blk:
                 sub_el = _reconstruct_text_block(
                     blk=[sub_ln],
@@ -1938,19 +1889,25 @@ def solve_text_elements(
     return text_elements
 
 
-def _ocr_line_crop(
+def _glyph_fiber_decode_line_crop(
     target_f: np.ndarray,
     bg_f: np.ndarray,
     ln: TextLineCand,
+    families: Sequence[str],
+    fonts: FontRegistry,
 ) -> List[str]:
-    """Fast 44px-normalized multi-polarity OCR with foreground-color continuity extension across split backgrounds."""
-    cands: List[str] = []
-    fallback_cands: List[Tuple[float, str]] = []
+    """
+    Decodes a detected residual ink line directly through `dwe-glyph-fiber-decode` (CMD 4 in
+    `libhx_designworld.so` emitted from checked `designworld-engine.hypercubical`) over the
+    declared `fonts_used` glyph banks — ZERO `pytesseract`!
+    """
+    if ln.decoded_cands is not None:
+        return ln.decoded_cands
     th, tw = target_f.shape[:2]
     fg_col = ln.color.reshape(1, 1, 3)
 
-    # Extend horizontal bounds `[lx0, lx1]` along the line band wherever pixels match `fg_col` (`||target - fg_col|| < 30`)
-    # AND differ from `bg_f` (`||target - bg|| > 18`), recovering letters crossing from a photo onto white background!
+    # Extend horizontal bounds `[lx0, lx1]` along the line band wherever pixels match `fg_col`
+    # AND differ from `bg_f`, recovering letters crossing from a photo onto solid background.
     by0_band, by1_band = max(0, ln.y), min(th, ln.y + ln.h)
     lx0, lx1 = ln.x, ln.x + ln.w
     max_ext = int(round(ln.h * 2.2))
@@ -1981,105 +1938,66 @@ def _ocr_line_crop(
     if lx0 < ln.x or lx1 > ln.x + ln.w:
         ln.x, ln.w = lx0, lx1 - lx0
 
-    pad_x = max(6, int(round(ln.h * 0.48)))
-    pad_y = max(4, int(round(ln.h * 0.32)))
+    pad_x = max(4, int(round(ln.h * 0.28)))
+    pad_y = max(3, int(round(ln.h * 0.24)))
     x0, y0 = max(0, ln.x - pad_x), max(0, ln.y - pad_y)
     x1, y1 = min(tw, ln.x + ln.w + pad_x), min(th, ln.y + ln.h + pad_y)
-    if x1 - x0 < 5 or y1 - y0 < 5:
-        return [ln.hint_text] if ln.hint_text else []
+    if x1 - x0 < 4 or y1 - y0 < 4:
+        ln.decoded_cands = []
+        return []
 
     sub_t = target_f[y0:y1, x0:x1]
     sub_b = bg_f[y0:y1, x0:x1]
 
+    # Channel 1: Maintained-view residual foreground ink (`|target - bg_plus_images| / |fg - bg_plus_images|`)
     dist_bg = np.linalg.norm(sub_t - sub_b, axis=2)
     dist_fg = np.linalg.norm(sub_t - fg_col, axis=2)
     denom = np.maximum(np.linalg.norm(fg_col - sub_b, axis=2), 18.0)
-    ink = np.clip((dist_bg - 0.22 * dist_fg) / denom, 0.0, 1.0)
-    clean_gray = np.round((1.0 - ink) * 255.0).astype(np.uint8)
+    ink_res = np.clip((dist_bg - 0.22 * dist_fg) / denom, 0.0, 1.0).astype(np.float32)
 
-    # Background-invariant foreground-color affinity channel (handles headlines crossing split photo/solid backgrounds!)
-    fg_affinity_gray = np.clip(dist_fg * 3.1, 0.0, 255.0).astype(np.uint8)
-
+    # Channel 2: Local border-axis projection (handles gentle gradients & split photo/solid backgrounds)
     border_pixels = np.concatenate([sub_t[0, :], sub_t[-1, :], sub_t[:, 0], sub_t[:, -1]], axis=0)
     local_bg = np.median(border_pixels, axis=0).reshape(1, 1, 3)
     axis = fg_col - local_bg
     axis_norm = max(14.0, float(np.linalg.norm(axis)))
-    proj = np.clip(np.sum((sub_t - local_bg) * (axis / axis_norm), axis=2) / axis_norm, 0.0, 1.0)
-    direct_gray = np.round((1.0 - proj) * 255.0).astype(np.uint8)
+    ink_proj = np.clip(np.sum((sub_t - local_bg) * (axis / axis_norm), axis=2) / axis_norm, 0.0, 1.0).astype(np.float32)
 
-    scale = max(0.45, min(5.2, 44.0 / max(6.0, float(ln.h))))
-    nw = max(12, int(round((x1 - x0) * scale)))
-    nh = max(12, int(round((y1 - y0) * scale)))
-    interp = cv2.INTER_CUBIC if scale >= 1.0 else cv2.INTER_AREA
-
-    up_clean = cv2.copyMakeBorder(cv2.resize(clean_gray, (nw, nh), interpolation=interp), 18, 18, 22, 22, cv2.BORDER_CONSTANT, value=255)
-    up_dir = cv2.copyMakeBorder(cv2.resize(direct_gray, (nw, nh), interpolation=interp), 18, 18, 22, 22, cv2.BORDER_CONSTANT, value=255)
-    _, up_bin = cv2.threshold(up_dir, 0, 255, cv2.THRESH_BINARY + cv2.THRESH_OTSU)
-    up_fg = cv2.copyMakeBorder(cv2.resize(fg_affinity_gray, (nw, nh), interpolation=interp), 18, 18, 22, 22, cv2.BORDER_CONSTANT, value=255)
-
-    trials = [(up_clean, "--oem 3 --psm 7"), (up_bin, "--oem 3 --psm 7"), (up_fg, "--oem 3 --psm 7")]
-    if ln.h <= 16:
-        up_sharp = np.clip((up_clean.astype(np.float32) - 238.0) * 2.25 + 238.0, 0, 255).astype(np.uint8)
-        trials.append((up_sharp, "--oem 3 --psm 7"))
-    elif (ln.w / max(1.0, float(ln.h))) < 4.5:
-        trials.append((up_clean, "--oem 3 --psm 8"))
-
+    kernel = HXDesignWorldKernel.get()
     strip_re = r"^[|_~`—\-«»‘’\"'{}[\]()]+|[|_~`—\-«»‘’\"'{}[\]()]+$"
-    for img_arr, psm_cfg in trials:
-        try:
-            data = pytesseract.image_to_data(
-                Image.fromarray(img_arr), config=psm_cfg, output_type=pytesseract.Output.DICT
-            )
-        except Exception:
-            continue
-        words, confs = [], []
-        fb_words, fb_confs = [], []
-        for w_s, c_s in zip(data.get("text", []), data.get("conf", [])):
-            w_clean = str(w_s or "").strip()
-            c_val = float(c_s) if str(c_s) not in ("", "-1") else -1.0
-            if not w_clean:
+    scored: List[Tuple[float, str]] = []
+    for ink_map in (ink_res, ink_proj):
+        for cost_v, raw_s, _, _, _ in kernel.decode_line_glyph_fiber(ink_map, families, fonts, seg_prior=56):
+            if cost_v > 38.0:
                 continue
-            if c_val >= 30.0:
-                words.append(w_clean)
-                confs.append(c_val)
-            if c_val >= 0.0:
-                fb_words.append(w_clean)
-                fb_confs.append(c_val)
-        if words and (sum(confs) / len(confs)) >= 35.0:
-            cleaned = re.sub(strip_re, "", " ".join(words)).strip()
-            if cleaned and any(ch.isalnum() for ch in cleaned) and not any(ch in "{}[]|~" for ch in cleaned) and cleaned not in cands:
-                cands.append(cleaned)
-        elif fb_words:
-            cleaned_fb = re.sub(strip_re, "", " ".join(fb_words)).strip()
-            if cleaned_fb and sum(ch.isalpha() for ch in cleaned_fb) >= 3 and not any(ch in "{}[]|~" for ch in cleaned_fb):
-                fallback_cands.append((sum(fb_confs) / len(fb_confs), cleaned_fb))
+            cleaned = re.sub(strip_re, "", raw_s).strip()
+            if cleaned and any(ch.isalnum() for ch in cleaned) and not any(ch in "{}[]|~" for ch in cleaned):
+                scored.append((cost_v, cleaned))
+        if scored and min(t[0] for t in scored) <= 22.0:
+            break
 
-    if ln.hint_text:
-        cleaned_hint = re.sub(strip_re, "", ln.hint_text).strip()
-        if cleaned_hint and any(ch.isalnum() for ch in cleaned_hint) and not any(ch in "{}[]|~" for ch in cleaned_hint) and cleaned_hint not in cands:
-            cands.append(cleaned_hint)
-
-    # Cursive / script font rescue: if standard LSTM threshold returned empty on a clear high-contrast ink line,
-    # pass top alphabetic fallback hypothesis to Skia pixel verification!
-    if not cands and fallback_cands:
-        fallback_cands.sort(key=lambda t: t[0], reverse=True)
-        for _, fb_s in fallback_cands[:2]:
-            if fb_s not in cands:
-                cands.append(fb_s)
-    return cands[:3]
+    scored.sort(key=lambda t: t[0])
+    cands: List[str] = []
+    for _, s_val in scored:
+        if s_val not in cands:
+            cands.append(s_val)
+        if len(cands) >= 4:
+            break
+    ln.decoded_cands = cands
+    return cands
 
 
 _CONFUSABLE_GLYPHS: Dict[str, Tuple[str, ...]] = {
     "G": ("O", "C", "Q", "D", "6"),
     "O": ("0", "Q", "D", "C", "G"),
-    "0": ("O", "D", "Q"),
+    "0": ("O", "C", "D", "Q"),
     "Q": ("O", "G", "0"),
     "D": ("O", "0"),
     "R": ("B", "P"),
-    "I": ("l", "1", "T"),
+    "I": ("l", "i", "1", "T"),
     "l": ("I", "1", "i"),
     "1": ("I", "l"),
     "S": ("5", "8"),
+    "$": ("S", "5"),
     "5": ("S",),
     "B": ("8", "R", "P"),
     "8": ("S", "B"),
@@ -2196,7 +2114,7 @@ def _reconstruct_text_block(
 ) -> Optional[Element]:
     from designgym.core.text import fit_box
 
-    paired = [(ln, _ocr_line_crop(target_f, bg_f, ln)) for ln in blk]
+    paired = [(ln, _glyph_fiber_decode_line_crop(target_f, bg_f, ln, families, fonts)) for ln in blk]
     paired = [(ln, cs) for ln, cs in paired if cs]
     if not paired:
         return None
@@ -2204,7 +2122,7 @@ def _reconstruct_text_block(
     line_cands_list = [p[1] for p in paired]
 
     text_variants: List[str] = []
-    for k_idx in range(2):
+    for k_idx in range(3):
         tv = "\n".join(cs[min(k_idx, len(cs) - 1)] for cs in line_cands_list)
         for cand_tv in (tv, tv.upper(), tv.title()):
             if cand_tv not in text_variants and (cand_tv == tv or (len(blk) == 1 and len(tv) <= 26)):
@@ -2493,6 +2411,7 @@ def polish_doc_against_render(
     doc: DesignDoc,
     fonts_used: Sequence[str],
     public_fonts: FontRegistry,
+    allow_extra_text: bool = True,
 ) -> Tuple[DesignDoc, bool, float]:
     """
     Closed-loop `view_canvas()` feedback polish:
@@ -2545,7 +2464,7 @@ def polish_doc_against_render(
 
     # 2. Recover any missed high-contrast text element only when non-trivial unexplained residual remains
     n_cur_txt = sum(1 for e in new_elements if e.kind == "text")
-    if fonts_used and mean_l1 > 7.5 and n_cur_txt <= 7:
+    if allow_extra_text and fonts_used and mean_l1 > 7.5 and n_cur_txt <= 7:
         edge_halo = (cv2.Canny(render_rgb, 60, 150) > 0)
         edge_halo = cv2.dilate(edge_halo.astype(np.uint8), np.ones((3, 3), np.uint8), iterations=1) > 0
         extra_txts = solve_text_elements(
@@ -2557,6 +2476,7 @@ def polish_doc_against_render(
             fonts_used=fonts_used,
             public_fonts=public_fonts,
             start_id=len(new_elements) + 1,
+            min_line_h=10,
         )
         for et in extra_txts:
             overlaps_existing = any(

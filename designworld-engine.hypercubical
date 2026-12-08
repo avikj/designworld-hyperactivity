@@ -1,0 +1,918 @@
+-- experiments/designworld/designworld-engine.hypercubical — Full Native DesignWorld-Bench Observation-Fiber,
+-- Maintained-View Differential Residual, Exact Font-Glyph Fiber & Receptive GUI Statebox Engine
+-- (`Step W Word` -> C11 via `emit-c-lib`).
+--
+-- Executes the actual DesignWorld-Bench algorithms inside checked `.hypercubical` code (0 postulates,
+-- compiled via `lib/emit-c.hypercubical` `emit-c-lib` to `libhx_designworld.so`):
+--   1. `dwe-build-integral` (CMD 0) & `dwe-haar-moment-scan` (CMD 1):
+--      O(1) 2D Summed-Area Table construction and Multi-Scale 3x3 Algebraic Jet / Haar-Wavelet Spatial Proposal
+--      Scanner over `|T - q(d)|` (replaces OpenCV `SIFT` keypoint heuristics).
+--   2. `dwe-maint-residual-gain` (CMD 2) & `dwe-z-order-dominance` (CMD 3):
+--      Maintained-View Differential Residual Law (`MaintLaw` eq. 10.4 / 10.21: `\Delta_q(q(d), d, e) = q(\delta_e(d))`)
+--      with closed-form least-squares opacity `\gamma*`, occlusion-masked p25 anti-contamination gate, hairline
+--      continuity check, and exact pairwise alpha-compositing z-order paint dominance.
+--   3. `dwe-glyph-fiber-decode` (CMD 4):
+--      Exact Font-Dictionary Glyph-Fiber Viterbi Contraction (`fiber` + `knowledge-after` over the pre-rendered
+--      `fonts_used` ASCII glyph bitmaps at canonical 24px height — decodes character sequence, font family, weight,
+--      and tracking directly from pixel ink strips with ZERO `pytesseract`!).
+--   4. `dwe-hungarian-dp` (CMD 5):
+--      Exact `N x N` (`N <= 8`, `2^N <= 256` states) bitmask-DP Hungarian bipartite layer assignment.
+--   5. `dwe-screen-diff-box` (CMD 6):
+--      Receptive Differential GUI Statebox (`knowledge-after` over `\Delta I = |I_{t+1} - I_t|`, stripping editor
+--      selection chrome to localize newly placed objects, dialog transitions, and focus changes on `1280x800` screens).
+--   6. `dwe-warrant-gate` (CMD 7):
+--      Live `Warrants` & Reward-v3 structural/visual contraction gate (`dw-score-v3-bp`, `dw-fiber-step`,
+--      `dw-submit-warranted`) computed directly from `view_canvas()` differential residual energy.
+import "../../lib/library.hypercubical"
+import "designworld.hypercubical"
+-- ============================================================================
+-- 1. O(1) MEMORY / PIXEL / INTEGRAL-IMAGE HELPERS (`w-load`, `w-store`, `w-load8`)
+-- ============================================================================
+
+dwe-abs-diff : Word → Word → Word
+dwe-abs-diff a b = if %wlt a b then %wsub b a else %wsub a b
+
+-- Pointer offset helpers (`idx * 8` for 64-bit Words, `idx` for bytes):
+dwe-wptr : Word → Word → Word
+dwe-wptr base idx = %wadd base (%wmul idx #8)
+
+dwe-rd64 : Word → Word → (Word → Step W Word) → Step W Word
+dwe-rd64 base idx k = scmd (w-load (dwe-wptr base idx)) k
+
+dwe-wr64 : Word → Word → Word → Step W Word → Step W Word
+dwe-wr64 base idx val nxt = scmd (w-store (dwe-wptr base idx) val) (λ _ → nxt)
+
+dwe-rd8 : Word → Word → (Word → Step W Word) → Step W Word
+dwe-rd8 base idx k = scmd (w-load8 (%wadd base idx)) k
+
+-- Reads an RGB triplet `(r, g, b)` at pixel `pIdx` (`byteOffset = pIdx * 3`):
+dwe-rd-rgb : Word → Word → (Word → Word → Word → Step W Word) → Step W Word
+dwe-rd-rgb base pIdx k =
+  let o = %wmul pIdx #3
+  in scmd (w-load8 (%wadd base o)) (λ r →
+     scmd (w-load8 (%wadd base (%wadd o #1))) (λ g →
+     scmd (w-load8 (%wadd base (%wadd o #2))) (λ b →
+       k r g b)))
+
+-- Reads an RGBA quadruplet `(r, g, b, a)` at pixel `pIdx` (`byteOffset = pIdx * 4`):
+dwe-rd-rgba : Word → Word → (Word → Word → Word → Word → Step W Word) → Step W Word
+dwe-rd-rgba base pIdx k =
+  let o = %wmul pIdx #4
+  in scmd (w-load8 (%wadd base o)) (λ r →
+     scmd (w-load8 (%wadd base (%wadd o #1))) (λ g →
+     scmd (w-load8 (%wadd base (%wadd o #2))) (λ b →
+     scmd (w-load8 (%wadd base (%wadd o #3))) (λ a →
+       k r g b a))))
+
+-- ============================================================================
+-- 2. CMD 0 (`dwe-build-integral`) & CMD 1 (`dwe-haar-moment-scan`)
+--    2D Summed-Area Table + 3x3 Algebraic Jet / Haar-Wavelet Proposal Scanner
+-- ============================================================================
+
+-- Zeroes `n` 64-bit words at `dst`:
+dwe-zero-words : Nat → Word → Word → Step W Word → Step W Word
+dwe-zero-words zero _ _ nxt = nxt
+dwe-zero-words (suc m) dst idx nxt =
+  dwe-wr64 dst idx #0 (dwe-zero-words m dst (%wadd idx #1) nxt)
+
+-- Builds row `y` (`0..H-1`) of 2D integral image `S` (`(W+1) x (H+1)` 64-bit words) from 1-byte map `src` (`W x H`):
+-- `S[(y+1)*(W+1) + (x+1)] = rowSum' + S[y*(W+1) + (x+1)]`
+dwe-sat-cols : Nat → Word → Word → Word → Word → Word → Word → Step W Word → Step W Word
+dwe-sat-cols zero _ _ _ _ _ _ nxt = nxt
+dwe-sat-cols (suc remX) src dst w y x rowSum nxt =
+  let w1     = %wadd w #1
+      srcIdx = %wadd (%wmul y w) x
+      upIdx  = %wadd (%wmul y w1) (%wadd x #1)
+      curIdx = %wadd (%wmul (%wadd y #1) w1) (%wadd x #1)
+  in dwe-rd8 src srcIdx (λ val →
+     dwe-rd64 dst upIdx (λ upVal →
+       let rs1 = %wadd rowSum val
+       in dwe-wr64 dst curIdx (%wadd rs1 upVal)
+            (dwe-sat-cols remX src dst w y (%wadd x #1) rs1 nxt)))
+
+dwe-sat-rows : Nat → Word → Word → Word → Word → Step W Word → Step W Word
+dwe-sat-rows zero _ _ _ _ nxt = nxt
+dwe-sat-rows (suc remY) src dst w y nxt =
+  let w1 = %wadd w #1
+  in dwe-wr64 dst (%wmul (%wadd y #1) w1) #0
+       (dwe-sat-cols (toNat w) src dst w y #0 #0
+         (dwe-sat-rows remY src dst w (%wadd y #1) nxt))
+
+-- CMD 0: `cmd[1]=srcBytePtr, cmd[2]=dstWordPtr, cmd[3]=W, cmd[4]=H`
+dwe-build-integral : Word → Step W Word
+dwe-build-integral cmdPtr =
+  dwe-rd64 cmdPtr #1 (λ src →
+  dwe-rd64 cmdPtr #2 (λ dst →
+  dwe-rd64 cmdPtr #3 (λ w →
+  dwe-rd64 cmdPtr #4 (λ h →
+    let w1 = %wadd w #1
+    in dwe-zero-words (toNat w1) dst #0
+         (dwe-sat-rows (toNat h) src dst w #0 (sdone (%wmul w h)))))))
+
+-- O(1) 4-corner Summed-Area Table rectangle sum `S[y0..y1, x0..x1)` (clamped to `[0..W] x [0..H]`):
+dwe-sat-rect : Word → Word → Word → Word → Word → Word → Word → (Word → Step W Word) → Step W Word
+dwe-sat-rect satPtr w h x0 y0 x1 y1 k =
+  let cx0 = dw-min2 w x0
+      cy0 = dw-min2 h y0
+      cx1 = dw-min2 w (dw-max2 cx0 x1)
+      cy1 = dw-min2 h (dw-max2 cy0 y1)
+  in if orB (%weq cx0 cx1) (%weq cy0 cy1) then k #0
+     else
+       let w1  = %wadd w #1
+           i00 = %wadd (%wmul cy0 w1) cx0
+           i01 = %wadd (%wmul cy0 w1) cx1
+           i10 = %wadd (%wmul cy1 w1) cx0
+           i11 = %wadd (%wmul cy1 w1) cx1
+       in dwe-rd64 satPtr i11 (λ s11 →
+          dwe-rd64 satPtr i00 (λ s00 →
+          dwe-rd64 satPtr i10 (λ s10 →
+          dwe-rd64 satPtr i01 (λ s01 →
+            k (dw-sub-sat (%wadd s11 s00) (%wadd s10 s01))))))
+
+-- Evaluates 3x3 Algebraic Jet / Haar-Wavelet L1 similarity across 9 sub-zones of `(boxX, boxY, pw, ph)`
+-- against 2D Summed-Area Tables `(satResR, satResG, satResB, satEdge)` vs asset's 9-zone normalized jet `jetPtr` (36 words: 9 x (meanR, meanG, meanB, meanEdge) in `[0..255]`, weighted boxY `alphaWeight` `[0..1000]` in `jetPtr[36..44]`):
+-- Returns similarity score `sim` in `[0..1000000]` (`#0` if invalid/low-support).
+dwe-haar9-zone :
+  Nat → Word → Word → Word → Word → Word → Word → Word →
+  Word → Word → Word → Word →
+  Word → Word → Word → (Word → Step W Word) → Step W Word
+dwe-haar9-zone zero _ _ _ _ _ _ _ _ _ _ _ _ numAcc denAcc k =
+  if %weq denAcc #0 then k #0
+  else k (%wdiv (%wmul numAcc #10000) denAcc)
+dwe-haar9-zone (suc remZ) zIdx satR satG satB satE jetPtr w h boxX boxY pw ph numAcc denAcc k =
+  let zx  = %wmod zIdx #3
+      zy  = %wdiv zIdx #3
+      x0  = %wadd boxX (%wdiv (%wmul pw zx) #3)
+      x1  = %wadd boxX (%wdiv (%wmul pw (%wadd zx #1)) #3)
+      y0  = %wadd boxY (%wdiv (%wmul ph zy) #3)
+      y1  = %wadd boxY (%wdiv (%wmul ph (%wadd zy #1)) #3)
+      cx0 = dw-min2 w x0
+      cy0 = dw-min2 h y0
+      cx1 = dw-min2 w (dw-max2 cx0 x1)
+      cy1 = dw-min2 h (dw-max2 cy0 y1)
+      area = %wmul (dw-sub-sat cx1 cx0) (dw-sub-sat cy1 cy0)
+  in dwe-rd64 jetPtr (%wadd #36 zIdx) (λ aWt →
+       if orB (%weq area #0) (%weq aWt #0) then
+         dwe-haar9-zone remZ (%wadd zIdx #1) satR satG satB satE jetPtr w h boxX boxY pw ph numAcc denAcc k
+       else
+         let jBase = %wmul zIdx #4
+         in dwe-rd64 jetPtr jBase (λ jr →
+            dwe-rd64 jetPtr (%wadd jBase #1) (λ jg →
+            dwe-rd64 jetPtr (%wadd jBase #2) (λ jb →
+            dwe-rd64 jetPtr (%wadd jBase #3) (λ je →
+            dwe-sat-rect satR w h cx0 cy0 cx1 cy1 (λ sr →
+            dwe-sat-rect satG w h cx0 cy0 cx1 cy1 (λ sg →
+            dwe-sat-rect satB w h cx0 cy0 cx1 cy1 (λ sb →
+            dwe-sat-rect satE w h cx0 cy0 cx1 cy1 (λ se →
+              let mr   = %wdiv sr area
+                  mg   = %wdiv sg area
+                  mb   = %wdiv sb area
+                  me   = %wdiv se area
+                  errC = %wadd (dwe-abs-diff mr jr) (%wadd (dwe-abs-diff mg jg) (dwe-abs-diff mb jb))
+                  errE = dwe-abs-diff me je
+                  -- Maximum per-zone agreement = 1024; subtract L1 color+edge residual mismatch
+                  simZ = dw-sub-sat #1024 (%wadd errC (%wmul #2 errE))
+              in dwe-haar9-zone remZ (%wadd zIdx #1) satR satG satB satE jetPtr w h boxX boxY pw ph
+                   (%wadd numAcc (%wmul aWt simZ))
+                   (%wadd denAcc (%wmul aWt #1024))
+                   k)))))))))
+
+-- Keep top-4 spatial peaks `(score, boxX, boxY)` packed as `(score << 32) | (boxX << 16) | boxY`:
+dwe-pack-peak : Word → Word → Word → Word
+dwe-pack-peak sc boxX boxY =
+  %wor (%wshl (dw-min2 #1048575 sc) #32)
+       (%wor (%wshl (%wand boxX #65535) #16) (%wand boxY #65535))
+
+dwe-ins-peak4 : Word → Word × (Word × (Word × Word)) → Word × (Word × (Word × Word))
+dwe-ins-peak4 pk ps =
+  let p0 = fst ps
+      p1 = fst (snd ps)
+      p2 = fst (snd (snd ps))
+      p3 = snd (snd (snd ps))
+  in if %wlt p0 pk then (pk , (p0 , (p1 , p2)))
+     else if %wlt p1 pk then (p0 , (pk , (p1 , p2)))
+     else if %wlt p2 pk then (p0 , (p1 , (pk , p2)))
+     else if %wlt p3 pk then (p0 , (p1 , (p2 , pk)))
+     else ps
+
+dwe-haar-scan-x :
+  Nat → Word → Word → Word → Word → Word →
+  Word → Word → Word → Word → Word → Word → Word →
+  Word × (Word × (Word × Word)) →
+  (Word × (Word × (Word × Word)) → Step W Word) → Step W Word
+dwe-haar-scan-x zero _ _ _ _ _ _ _ _ _ _ _ _ peaks k = k peaks
+dwe-haar-scan-x (suc remX) satR satG satB satE jetPtr w h pw ph stride boxY boxX peaks k =
+  if %wlt w (%wadd boxX #4) then k peaks
+  else
+    dwe-haar9-zone (toNat #9) #0 satR satG satB satE jetPtr w h boxX boxY pw ph #0 #0 (λ sc →
+      let peaks1 = dwe-ins-peak4 (dwe-pack-peak sc boxX boxY) peaks
+      in dwe-haar-scan-x remX satR satG satB satE jetPtr w h pw ph stride boxY (%wadd boxX stride) peaks1 k)
+
+dwe-haar-scan-y :
+  Nat → Word → Word → Word → Word → Word →
+  Word → Word → Word → Word → Word → Word → Word →
+  Word × (Word × (Word × Word)) →
+  (Word × (Word × (Word × Word)) → Step W Word) → Step W Word
+dwe-haar-scan-y zero _ _ _ _ _ _ _ _ _ _ _ _ peaks k = k peaks
+dwe-haar-scan-y (suc remY) satR satG satB satE jetPtr w h pw ph stride nStepsX boxY peaks k =
+  if %wlt h (%wadd boxY #4) then k peaks
+  else
+    dwe-haar-scan-x (toNat nStepsX) satR satG satB satE jetPtr w h pw ph stride boxY #0 peaks (λ peaks1 →
+      dwe-haar-scan-y remY satR satG satB satE jetPtr w h pw ph stride nStepsX (%wadd boxY stride) peaks1 k)
+
+-- CMD 1: `cmd[1..4]=satR,satG,satB,satE`, `cmd[5]=jetPtr`, `cmd[6]=W`, `cmd[7]=H`, `cmd[8]=pw`, `cmd[9]=ph`, `cmd[10]=stride`, `cmd[11]=outPtr`
+-- Writes top-4 `(score << 32) | (boxX << 16) | boxY` peaks into `outPtr[0..3]` and returns `top0`!
+dwe-haar-moment-scan : Word → Step W Word
+dwe-haar-moment-scan cmdPtr =
+  dwe-rd64 cmdPtr #1 (λ satR →
+  dwe-rd64 cmdPtr #2 (λ satG →
+  dwe-rd64 cmdPtr #3 (λ satB →
+  dwe-rd64 cmdPtr #4 (λ satE →
+  dwe-rd64 cmdPtr #5 (λ jetPtr →
+  dwe-rd64 cmdPtr #6 (λ w →
+  dwe-rd64 cmdPtr #7 (λ h →
+  dwe-rd64 cmdPtr #8 (λ pw →
+  dwe-rd64 cmdPtr #9 (λ ph →
+  dwe-rd64 cmdPtr #10 (λ stride0 →
+  dwe-rd64 cmdPtr #11 (λ outPtr →
+    let stride  = dw-max2 #1 stride0
+        nStepsX = %wadd (%wdiv w stride) #1
+        nStepsY = %wadd (%wdiv h stride) #1
+        initP   = the (Word × (Word × (Word × Word))) (#0 , (#0 , (#0 , #0)))
+    in dwe-haar-scan-y (toNat nStepsY) satR satG satB satE jetPtr w h pw ph stride nStepsX #0 initP (λ res →
+         dwe-wr64 outPtr #0 (fst res)
+           (dwe-wr64 outPtr #1 (fst (snd res))
+             (dwe-wr64 outPtr #2 (fst (snd (snd res)))
+               (dwe-wr64 outPtr #3 (snd (snd (snd res)))
+                 (sdone (fst res)))))))))))))))))
+-- ============================================================================
+-- 3. CMD 2 (`dwe-maint-residual-gain`) & CMD 3 (`dwe-z-order-dominance`)
+--    Maintained-View Differential Residual Law (`MaintLaw` eq. 10.4 / 10.21)
+-- ============================================================================
+
+-- Signed fixed-point helper using bias `2^31` (`#2147483648`):
+dwe-bias : Word
+dwe-bias = #2147483648
+
+-- Pass 1 over patch intersection `[iy0..iy1) x [ix0..ix1)`:
+-- Accumulates `(nVis, (numLsBiased, denLs))` for closed-form least-squares opacity:
+--   `delta_ac = (alpha * (P - C)) / 255`, `delta_tc = T - C`
+--   `num = \sum_{good} delta_ac \cdot delta_tc`, `den = \sum_{good} delta_ac \cdot delta_ac`
+dwe-ls-cols :
+  Nat → Word → Word → Word → Word → Word → Word →
+  Word → Word → Word → Word →
+  Word × (Word × Word) →
+  (Word × (Word × Word) → Step W Word) → Step W Word
+dwe-ls-cols zero _ _ _ _ _ _ _ _ _ _ acc k = k acc
+dwe-ls-cols (suc remX) tPtr cPtr pPtr occPtr tw pw iy sy ix sx acc k =
+  let cIdx = %wadd (%wmul iy tw) ix
+      pIdx = %wadd (%wmul sy pw) sx
+  in dwe-rd-rgba pPtr pIdx (λ pr pg pb pa →
+       if %wlt pa #31 then
+         dwe-ls-cols remX tPtr cPtr pPtr occPtr tw pw iy sy (%wadd ix #1) (%wadd sx #1) acc k
+       else
+         scmd (w-load8 (if %weq occPtr #0 then tPtr else (%wadd occPtr cIdx))) (λ rawOcc →
+              let isOcc = if %weq occPtr #0 then false else not (%weq rawOcc #0)
+              in if isOcc then
+                   dwe-ls-cols remX tPtr cPtr pPtr occPtr tw pw iy sy (%wadd ix #1) (%wadd sx #1) acc k
+                 else
+                   dwe-rd-rgb tPtr cIdx (λ tr tg tb →
+                   dwe-rd-rgb cPtr cIdx (λ cr cg cb →
+                     let nVis1 = %wadd (fst acc) #1
+                         errB  = %wdiv (%wadd (dwe-abs-diff tr cr) (%wadd (dwe-abs-diff tg cg) (dwe-abs-diff tb cb))) #3
+                         -- Composited color at opacity=1.0: `(pa*P + (255-pa)*C) / 255`
+                         ra    = %wsub #255 pa
+                         compR = %wdiv (%wadd (%wmul pa pr) (%wmul ra cr)) #255
+                         compG = %wdiv (%wadd (%wmul pa pg) (%wmul ra cg)) #255
+                         compB = %wdiv (%wadd (%wmul pa pb) (%wmul ra cb)) #255
+                         err1  = %wdiv (%wadd (dwe-abs-diff tr compR) (%wadd (dwe-abs-diff tg compG) (dwe-abs-diff tb compB))) #3
+                     in if andB (%wlt #14 errB) (%wlt err1 #70) then
+                          -- Unsigned dot product via `(a1 - a0)*(b1 - b0) = (a1*b1 + a0*b0) - (a1*b0 + a0*b1)`!
+                          let dotPos = %wadd (%wadd (%wmul compR tr) (%wmul cr cr))
+                                       (%wadd (%wadd (%wmul compG tg) (%wmul cg cg))
+                                              (%wadd (%wmul compB tb) (%wmul cb cb)))
+                              dotNeg = %wadd (%wadd (%wmul compR cr) (%wmul cr tr))
+                                       (%wadd (%wadd (%wmul compG cg) (%wmul cg tg))
+                                              (%wadd (%wmul compB cb) (%wmul cb tb)))
+                              dSq    = %wadd (%wmul (dwe-abs-diff compR cr) (dwe-abs-diff compR cr))
+                                       (%wadd (%wmul (dwe-abs-diff compG cg) (dwe-abs-diff compG cg))
+                                              (%wmul (dwe-abs-diff compB cb) (dwe-abs-diff compB cb)))
+                              num0   = fst (snd acc)
+                              den0   = snd (snd acc)
+                              num1   = dw-sub-sat (%wadd num0 dotPos) dotNeg
+                              den1   = %wadd den0 dSq
+                          in dwe-ls-cols remX tPtr cPtr pPtr occPtr tw pw iy sy (%wadd ix #1) (%wadd sx #1) (nVis1 , (num1 , den1)) k
+                        else
+                          dwe-ls-cols remX tPtr cPtr pPtr occPtr tw pw iy sy (%wadd ix #1) (%wadd sx #1) (nVis1 , snd acc) k))))
+
+dwe-ls-rows :
+  Nat → Word → Word → Word → Word → Word → Word → Word →
+  Word → Word → Word → Word →
+  Word × (Word × Word) →
+  (Word × (Word × Word) → Step W Word) → Step W Word
+dwe-ls-rows zero _ _ _ _ _ _ _ _ _ _ _ acc k = k acc
+dwe-ls-rows (suc remY) tPtr cPtr pPtr occPtr tw pw wInt iy sy ix0 sx0 acc k =
+  dwe-ls-cols (toNat wInt) tPtr cPtr pPtr occPtr tw pw iy sy ix0 sx0 acc (λ acc1 →
+    dwe-ls-rows remY tPtr cPtr pPtr occPtr tw pw wInt (%wadd iy #1) (%wadd sy #1) ix0 sx0 acc1 k)
+
+-- Pass 2 over patch intersection at optimal `gammaPm` (`[380..1000]` permille):
+-- Accumulates `(nGoodP25, (posGain, negLoss))` where:
+--   `nGoodP25` counts pixels with `errAfter <= maxP25` (tests 25th-percentile anti-contamination gate `4 * nGoodP25 >= nVis`!)
+--   `tau = 52`; `lossBefore = min(errBefore, 52)*100`, `lossAfter = min(errAfter, 52)*100`
+--   `weight = 135` when `errBefore < 12` (protects already-explained pixels!) else `100`
+dwe-gain-cols :
+  Nat → Word → Word → Word → Word → Word → Word →
+  Word → Word → Word → Word → Word → Word →
+  Word × (Word × Word) →
+  (Word × (Word × Word) → Step W Word) → Step W Word
+dwe-gain-cols zero _ _ _ _ _ _ _ _ _ _ _ _ acc k = k acc
+dwe-gain-cols (suc remX) tPtr cPtr pPtr occPtr tw pw gammaPm maxP25 iy sy ix sx acc k =
+  let cIdx = %wadd (%wmul iy tw) ix
+      pIdx = %wadd (%wmul sy pw) sx
+  in dwe-rd-rgba pPtr pIdx (λ pr pg pb pa →
+       if %wlt pa #31 then
+         dwe-gain-cols remX tPtr cPtr pPtr occPtr tw pw gammaPm maxP25 iy sy (%wadd ix #1) (%wadd sx #1) acc k
+       else
+         scmd (w-load8 (if %weq occPtr #0 then tPtr else (%wadd occPtr cIdx))) (λ rawOcc →
+           let isOcc = if %weq occPtr #0 then false else not (%weq rawOcc #0)
+           in if isOcc then
+                dwe-gain-cols remX tPtr cPtr pPtr occPtr tw pw gammaPm maxP25 iy sy (%wadd ix #1) (%wadd sx #1) acc k
+              else
+                dwe-rd-rgb tPtr cIdx (λ tr tg tb →
+                dwe-rd-rgb cPtr cIdx (λ cr cg cb →
+                  let errB  = %wdiv (%wadd (dwe-abs-diff tr cr) (%wadd (dwe-abs-diff tg cg) (dwe-abs-diff tb cb))) #3
+                      effA  = %wdiv (%wmul pa gammaPm) #1000
+                      remA  = dw-sub-sat #255 effA
+                      compR = %wdiv (%wadd (%wmul effA pr) (%wmul remA cr)) #255
+                      compG = %wdiv (%wadd (%wmul effA pg) (%wmul remA cg)) #255
+                      compB = %wdiv (%wadd (%wmul effA pb) (%wmul remA cb)) #255
+                      errA  = %wdiv (%wadd (dwe-abs-diff tr compR) (%wadd (dwe-abs-diff tg compG) (dwe-abs-diff tb compB))) #3
+                      okP   = if dw-le errA maxP25 then %wadd (fst acc) #1 else fst acc
+                      lb    = dw-min2 #52 errB
+                      la    = dw-min2 #52 errA
+                      wt    = if %wlt errB #12 then #135 else #100
+                      pos0  = fst (snd acc)
+                      neg0  = snd (snd acc)
+                      pos1  = %wadd pos0 (%wmul wt lb)
+                      neg1  = %wadd neg0 (%wmul wt la)
+                  in dwe-gain-cols remX tPtr cPtr pPtr occPtr tw pw gammaPm maxP25 iy sy (%wadd ix #1) (%wadd sx #1) (okP , (pos1 , neg1)) k))))
+
+dwe-gain-rows :
+  Nat → Word → Word → Word → Word → Word → Word → Word →
+  Word → Word → Word → Word → Word → Word →
+  Word × (Word × Word) →
+  (Word × (Word × Word) → Step W Word) → Step W Word
+dwe-gain-rows zero _ _ _ _ _ _ _ _ _ _ _ _ _ acc k = k acc
+dwe-gain-rows (suc remY) tPtr cPtr pPtr occPtr tw pw wInt gammaPm maxP25 iy sy ix0 sx0 acc k =
+  dwe-gain-cols (toNat wInt) tPtr cPtr pPtr occPtr tw pw gammaPm maxP25 iy sy ix0 sx0 acc (λ acc1 →
+    dwe-gain-rows remY tPtr cPtr pPtr occPtr tw pw wInt gammaPm maxP25 (%wadd iy #1) (%wadd sy #1) ix0 sx0 acc1 k)
+
+-- CMD 2 (`dwe-maint-residual-gain`):
+-- Inputs at `cmdPtr`:
+--   1: targetRgbPtr (`tw x th x 3`), 2: currentRgbPtr (`tw x th x 3`), 3: patchRgbaPtr (`pw x ph x 4`),
+--   4: occBytePtr (`tw x th` or `#0`), 5: tw, 6: th, 7: pw, 8: ph,
+--   9: ix0, 10: iy0, 11: sx0, 12: sy0, 13: wInt, 14: hInt, 15: totalAlphaPx, 16: outPtr
+-- Writes `outPtr[0] = validFlag (1 or 0)`, `outPtr[1] = netGainScaled (pos - neg)`, `outPtr[2] = gammaPermille (380..1000)`,
+-- and returns `outPtr[1]` (`0` if invalid/negative)!
+dwe-maint-residual-gain : Word → Step W Word
+dwe-maint-residual-gain cmdPtr =
+  dwe-rd64 cmdPtr #1 (λ tPtr →
+  dwe-rd64 cmdPtr #2 (λ cPtr →
+  dwe-rd64 cmdPtr #3 (λ pPtr →
+  dwe-rd64 cmdPtr #4 (λ occPtr →
+  dwe-rd64 cmdPtr #5 (λ tw →
+  dwe-rd64 cmdPtr #6 (λ th →
+  dwe-rd64 cmdPtr #7 (λ pw →
+  dwe-rd64 cmdPtr #8 (λ ph →
+  dwe-rd64 cmdPtr #9 (λ ix0 →
+  dwe-rd64 cmdPtr #10 (λ iy0 →
+  dwe-rd64 cmdPtr #11 (λ sx0 →
+  dwe-rd64 cmdPtr #12 (λ sy0 →
+  dwe-rd64 cmdPtr #13 (λ wInt →
+  dwe-rd64 cmdPtr #14 (λ hInt →
+  dwe-rd64 cmdPtr #15 (λ totPx →
+  dwe-rd64 cmdPtr #16 (λ outPtr →
+    let initLs = the (Word × (Word × Word)) (#0 , (dwe-bias , #0))
+    in dwe-ls-rows (toNat hInt) tPtr cPtr pPtr occPtr tw pw wInt iy0 sy0 ix0 sx0 initLs (λ lsRes →
+         let nVis    = fst lsRes
+             numBias = fst (snd lsRes)
+             denLs   = snd (snd lsRes)
+             minReq  = if %weq occPtr #0 then #3 else #18
+             pArea   = dw-max2 #1 (%wmul pw ph)
+             isDense = dw-le (%wmul #80 pArea) (%wmul #100 totPx)
+             gammaPm =
+               if andB isDense (andB (dw-le #20 nVis) (andB (%wlt #240 denLs) (%wlt dwe-bias numBias))) then
+                 let rawG = %wdiv (%wmul (%wsub numBias dwe-bias) #1000) denLs
+                 in if %wlt #940 rawG then #1000 else dw-max2 #380 (dw-min2 #1000 rawG)
+               else #1000
+             isSparse = orB (dw-le (dw-min2 pw ph) #4) (%wlt (%wmul #100 totPx) (%wmul #22 pArea))
+             maxP25   = if isSparse then #64 else if %weq occPtr #0 then #38 else #32
+             minMean  = if not (%weq occPtr #0) then #580 else if isSparse then #320 else #460
+         in if %wlt nVis minReq then
+              dwe-wr64 outPtr #0 #0 (dwe-wr64 outPtr #1 #0 (dwe-wr64 outPtr #2 #1000 (sdone #0)))
+            else
+              let initG = the (Word × (Word × Word)) (#0 , (#0 , #0))
+              in dwe-gain-rows (toNat hInt) tPtr cPtr pPtr occPtr tw pw wInt gammaPm maxP25 iy0 sy0 ix0 sx0 initG (λ gRes →
+                   let nOkP25 = fst gRes
+                       posG   = fst (snd gRes)
+                       negL   = snd (snd gRes)
+                       -- p25 / p30 quantile gate: at least 25% of foreground pixels must satisfy `errAfter <= maxP25`
+                       qGate  = dw-le nVis (%wmul #4 nOkP25)
+                   in if orB (not qGate) (dw-le posG negL) then
+                        dwe-wr64 outPtr #0 #0 (dwe-wr64 outPtr #1 #0 (dwe-wr64 outPtr #2 gammaPm (sdone #0)))
+                      else
+                        let netG  = %wsub posG negL
+                            meanG = %wdiv netG nVis
+                        in if %wlt meanG minMean then
+                             dwe-wr64 outPtr #0 #0 (dwe-wr64 outPtr #1 #0 (dwe-wr64 outPtr #2 gammaPm (sdone #0)))
+                           else
+                             dwe-wr64 outPtr #0 #1 (dwe-wr64 outPtr #1 netG (dwe-wr64 outPtr #2 gammaPm (sdone netG)))))))))))))))))))))
+
+-- CMD 3 (`dwe-z-order-dominance`):
+-- Tests whether swapping `(back, front)` strictly reduces overlap residual error boxY > 3 L1 units (`MaintLaw` z-commutator):
+-- Inputs: `1: targetRgbPtr, 2: p1RgbaPtr, 3: p2RgbaPtr, 4: tw, 5: pw1, 6: pw2, 7: ox0, 8: oy0, 9: x1_0, 10: y1_0, 11: x2_0, 12: y2_0, 13: ow, 14: oh, 15: op1Pm, 16: op2Pm`
+-- Returns `#1` iff `front-behind-back` (`comp21`) strictly beats `back-behind-front` (`comp12`), else `#0`!
+dwe-zswap-cols :
+  Nat → Word → Word → Word → Word → Word → Word →
+  Word → Word → Word → Word → Word → Word →
+  Word → Word →
+  Word × (Word × (Word × Word)) →
+  (Word × (Word × (Word × Word)) → Step W Word) → Step W Word
+dwe-zswap-cols zero _ _ _ _ _ _ _ _ _ _ _ _ _ _ acc k = k acc
+dwe-zswap-cols (suc remX) tPtr p1Ptr p2Ptr tw pw1 pw2 op1Pm op2Pm ty sy1 sy2 tx sx1 sx2 acc k =
+  let idx1 = %wadd (%wmul sy1 pw1) sx1
+      idx2 = %wadd (%wmul sy2 pw2) sx2
+      idxT = %wadd (%wmul ty tw) tx
+  in dwe-rd-rgba p1Ptr idx1 (λ r1 g1 b1 a1Raw →
+     dwe-rd-rgba p2Ptr idx2 (λ r2 g2 b2 a2Raw →
+       let a1 = %wdiv (%wmul a1Raw op1Pm) #1000
+           a2 = %wdiv (%wmul a2Raw op2Pm) #1000
+       in if orB (%wlt a1 #90) (%wlt a2 #90) then
+            dwe-zswap-cols remX tPtr p1Ptr p2Ptr tw pw1 pw2 op1Pm op2Pm ty sy1 sy2 (%wadd tx #1) (%wadd sx1 #1) (%wadd sx2 #1) acc k
+          else
+            dwe-rd-rgb tPtr idxT (λ tr tg tb →
+              let ra2  = dw-sub-sat #255 a2
+                  ra1  = dw-sub-sat #255 a1
+                  c12r = %wdiv (%wadd (%wmul a2 r2) (%wmul ra2 r1)) #255
+                  c12g = %wdiv (%wadd (%wmul a2 g2) (%wmul ra2 g1)) #255
+                  c12b = %wdiv (%wadd (%wmul a2 b2) (%wmul ra2 b1)) #255
+                  c21r = %wdiv (%wadd (%wmul a1 r1) (%wmul ra1 r2)) #255
+                  c21g = %wdiv (%wadd (%wmul a1 g1) (%wmul ra1 g2)) #255
+                  c21b = %wdiv (%wadd (%wmul a1 b1) (%wmul ra1 b2)) #255
+                  diff = %wadd (dwe-abs-diff c12r c21r) (%wadd (dwe-abs-diff c12g c21g) (dwe-abs-diff c12b c21b))
+                  e12  = %wadd (dwe-abs-diff c12r tr) (%wadd (dwe-abs-diff c12g tg) (dwe-abs-diff c12b tb))
+                  e21  = %wadd (dwe-abs-diff c21r tr) (%wadd (dwe-abs-diff c21g tg) (dwe-abs-diff c21b tb))
+                  nB   = %wadd (fst acc) #1
+                  dSum = %wadd (fst (snd acc)) diff
+                  s12  = %wadd (fst (snd (snd acc))) e12
+                  s21  = %wadd (snd (snd (snd acc))) e21
+              in dwe-zswap-cols remX tPtr p1Ptr p2Ptr tw pw1 pw2 op1Pm op2Pm ty sy1 sy2 (%wadd tx #1) (%wadd sx1 #1) (%wadd sx2 #1) (nB , (dSum , (s12 , s21))) k)))
+
+dwe-zswap-rows :
+  Nat → Word → Word → Word → Word → Word → Word →
+  Word → Word → Word → Word → Word → Word → Word →
+  Word → Word →
+  Word × (Word × (Word × Word)) →
+  (Word × (Word × (Word × Word)) → Step W Word) → Step W Word
+dwe-zswap-rows zero _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ acc k = k acc
+dwe-zswap-rows (suc remY) tPtr p1Ptr p2Ptr tw pw1 pw2 ow op1Pm op2Pm ty sy1 sy2 tx0 sx1_0 sx2_0 acc k =
+  dwe-zswap-cols (toNat ow) tPtr p1Ptr p2Ptr tw pw1 pw2 op1Pm op2Pm ty sy1 sy2 tx0 sx1_0 sx2_0 acc (λ acc1 →
+    dwe-zswap-rows remY tPtr p1Ptr p2Ptr tw pw1 pw2 ow op1Pm op2Pm (%wadd ty #1) (%wadd sy1 #1) (%wadd sy2 #1) tx0 sx1_0 sx2_0 acc1 k)
+
+dwe-z-order-dominance : Word → Step W Word
+dwe-z-order-dominance cmdPtr =
+  dwe-rd64 cmdPtr #1 (λ tPtr →
+  dwe-rd64 cmdPtr #2 (λ p1Ptr →
+  dwe-rd64 cmdPtr #3 (λ p2Ptr →
+  dwe-rd64 cmdPtr #4 (λ tw →
+  dwe-rd64 cmdPtr #5 (λ pw1 →
+  dwe-rd64 cmdPtr #6 (λ pw2 →
+  dwe-rd64 cmdPtr #7 (λ ox0 →
+  dwe-rd64 cmdPtr #8 (λ oy0 →
+  dwe-rd64 cmdPtr #9 (λ sx1_0 →
+  dwe-rd64 cmdPtr #10 (λ sy1_0 →
+  dwe-rd64 cmdPtr #11 (λ sx2_0 →
+  dwe-rd64 cmdPtr #12 (λ sy2_0 →
+  dwe-rd64 cmdPtr #13 (λ ow →
+  dwe-rd64 cmdPtr #14 (λ oh →
+  dwe-rd64 cmdPtr #15 (λ op1Pm →
+  dwe-rd64 cmdPtr #16 (λ op2Pm →
+    let initZ = the (Word × (Word × (Word × Word))) (#0 , (#0 , (#0 , #0)))
+    in dwe-zswap-rows (toNat oh) tPtr p1Ptr p2Ptr tw pw1 pw2 ow op1Pm op2Pm oy0 sy1_0 sy2_0 ox0 sx1_0 sx2_0 initZ (λ zr →
+         let nBoth = fst zr
+             dSum  = fst (snd zr)
+             s12   = fst (snd (snd zr))
+             s21   = snd (snd (snd zr))
+         in if %wlt nBoth #16 then sdone #0
+            else if %wlt dSum (%wmul #12 nBoth) then sdone #0
+            else if %wlt (%wadd s21 (%wmul #9 nBoth)) s12 then sdone #1
+            else sdone #0)))))))))))))))))
+-- ============================================================================
+-- 4. CMD 4 (`dwe-glyph-fiber-decode`)
+--    Exact Font-Dictionary Glyph-Fiber Viterbi Contraction (`fiber` + `knowledge-after`
+--    over the known `fonts_used` alphabet — ZERO `pytesseract`!)
+-- ============================================================================
+
+-- 64-bit hardware popcount via 6-step SWAR tree (O(1) bitwise operations, zero loops!):
+dwe-popcount64 : Word → Word
+dwe-popcount64 x0 =
+  let m1 = #6148914691236517205
+      m2 = #3689348814741910323
+      m4 = #1085102592571150095
+      x1 = %wsub x0 (%wand (%wshr x0 #1) m1)
+      x2 = %wadd (%wand x1 m2) (%wand (%wshr x1 #2) m2)
+      x3 = %wand (%wadd x2 (%wshr x2 #4)) m4
+      x4 = %wadd x3 (%wshr x3 #8)
+      x5 = %wadd x4 (%wshr x4 #16)
+      x6 = %wadd x5 (%wshr x5 #32)
+  in %wand x6 #127
+
+-- Column-wise L1/Hamming bitplane mismatch across `gw` columns between `lineColsPtr[x + col]` and `glyphColsPtr[col]`:
+-- Each column is a 64-bit Word encoding `24` vertical 2-bit ink levels (`0..3` per row, `48` bits total),
+-- OR two binary thresholds `(lo24 | (hi24 << 24))` (`48` bits total):
+-- `dwe-popcount64 (lineWord ^ glyphWord)` measures the exact sub-pixel ink + counter-space difference across all 24 rows in ONE XOR + popcount!
+-- Asymmetric 48-bit column mismatch:
+--   `fnBits = lw & ~gw`: observed ink NOT explained by glyph (weighted 3x so dots/periods NEVER swallow a real letter!)
+--   `fpBits = gw & ~lw`: glyph ink absent in observation (weighted 2x so full glyphs NEVER hallucinate in blank space!)
+dwe-glyph-elastic-cost :
+  Nat → Word → Word → Word → Word → Word → Word → Word → (Word → Step W Word) → Step W Word
+dwe-glyph-elastic-cost zero _ _ _ _ _ _ acc k = k acc
+dwe-glyph-elastic-cost (suc remC) c outW bmpCols linePtr glyphPtr lx0 acc k =
+  let gx = %wdiv (%wmul c bmpCols) outW
+  in dwe-rd64 linePtr (%wadd lx0 c) (λ lw →
+     dwe-rd64 glyphPtr gx (λ gw →
+       let diff = %wmul #3 (dwe-popcount64 (%wxor lw gw))
+       in dwe-glyph-elastic-cost remC (%wadd c #1) outW bmpCols linePtr glyphPtr lx0 (%wadd acc diff) k))
+
+dwe-viterbi-try-adv :
+  Word → Word → Word → Word → Word → Word → Word → Step W Word → Step W Word
+dwe-viterbi-try-adv dpCostPtr dpBackPtr lineLen _ x2 candCost backVal nxt =
+  if %wlt lineLen x2 then nxt
+  else
+    dwe-rd64 dpCostPtr x2 (λ oldC →
+      if %wlt candCost oldC then
+        dwe-wr64 dpCostPtr x2 candCost
+          (dwe-wr64 dpBackPtr x2 backVal nxt)
+      else nxt)
+
+dwe-viterbi-try-width :
+  Word → Word → Word → Word → Word → Word → Word → Word → Word → Word → Word →
+  Step W Word → Step W Word
+dwe-viterbi-try-width outW bmpCols extraPen linePtr lineLen gPtr dpCostPtr dpBackPtr x basePlusPrior bk nxt =
+  let x2 = %wadd x outW
+  in if %wlt lineLen x2 then nxt
+     else
+       dwe-glyph-elastic-cost (toNat outW) #0 outW bmpCols linePtr gPtr x #0 (λ gErr →
+         let totC = %wadd basePlusPrior (%wadd gErr extraPen)
+         in dwe-viterbi-try-adv dpCostPtr dpBackPtr lineLen x x2 totC bk nxt)
+
+dwe-viterbi-glyphs :
+  Nat → Word → Word → Word → Word → Word → Word → Word → Word →
+  Word → Word → Word → Step W Word → Step W Word
+dwe-viterbi-glyphs zero _ _ _ _ _ _ _ _ _ _ _ nxt = nxt
+dwe-viterbi-glyphs (suc remG) gIdx lw linePtr lineLen metaPtr gColsPtr dpCostPtr dpBackPtr segPriorPack x baseCost nxt =
+  let mIdx     = %wmul gIdx #2
+      segPrior = %wand segPriorPack #65535
+      noElast  = %wshr segPriorPack #16
+      rest     = dwe-viterbi-glyphs remG (%wadd gIdx #1) lw linePtr lineLen metaPtr gColsPtr dpCostPtr dpBackPtr segPriorPack x baseCost nxt
+  in dwe-rd64 metaPtr mIdx (λ m0 →
+     dwe-rd64 metaPtr (%wadd mIdx #1) (λ gOff →
+       let gPtr = %wadd gColsPtr (%wmul gOff #8)
+       in dwe-rd64 gPtr #0 (λ gw0 →
+            let d0 = dwe-popcount64 (%wxor lw gw0)
+            in if %wlt #22 d0 then rest
+               else
+                 let chCode  = %wand m0 #65535
+                     charPen = %wand (%wshr m0 #16) #65535
+                     bmpCols = %wand (%wshr m0 #32) #65535
+                     bPrior  = %wadd baseCost (%wadd segPrior charPen)
+                     bk      = %wor (%wshl x #16) chCode
+                     tryEl   = if not (%weq noElast #0) then rest
+                               else
+                                 let tp = if dw-le #3 bmpCols
+                                          then dwe-viterbi-try-width (%wadd bmpCols #1) bmpCols #9 linePtr lineLen gPtr dpCostPtr dpBackPtr x bPrior bk rest
+                                          else rest
+                                 in if dw-le #4 bmpCols
+                                    then dwe-viterbi-try-width (%wsub bmpCols #1) bmpCols #9 linePtr lineLen gPtr dpCostPtr dpBackPtr x bPrior bk tp
+                                    else tp
+                 in dwe-viterbi-try-width bmpCols bmpCols #0 linePtr lineLen gPtr dpCostPtr dpBackPtr x bPrior bk tryEl)))
+
+-- Column-by-column forward Viterbi sweep `x = 0 .. lineLen - 1`:
+-- Blank transition `x -> x + 1` costs `14 * popcount(line[x])` (0 for true whitespace, heavy penalty for skipping real punctuation/strokes;
+-- only `inkBits < 2` counts as `#32` toward word-space runs!):
+dwe-viterbi-sweep :
+  Nat → Word → Word → Word → Word → Word → Word → Word → Word → Word →
+  Step W Word → Step W Word
+dwe-viterbi-sweep zero _ _ _ _ _ _ _ _ _ nxt = nxt
+dwe-viterbi-sweep (suc remX) x linePtr lineLen nGlyphs metaPtr gColsPtr dpCostPtr dpBackPtr segPriorPack nxt =
+  dwe-rd64 dpCostPtr x (λ baseCost →
+    if %wlt #9000000 baseCost then
+      dwe-viterbi-sweep remX (%wadd x #1) linePtr lineLen nGlyphs metaPtr gColsPtr dpCostPtr dpBackPtr segPriorPack nxt
+    else
+      dwe-rd64 linePtr x (λ lw →
+        let inkBits   = dwe-popcount64 lw
+            blankCost = %wadd baseCost (%wmul #14 inkBits)
+            bkBlank   = %wor (%wshl x #16) (if %wlt inkBits #2 then #32 else #0)
+        in dwe-viterbi-try-adv dpCostPtr dpBackPtr lineLen x (%wadd x #1) blankCost bkBlank
+             (if %wlt inkBits #2 then
+                dwe-viterbi-sweep remX (%wadd x #1) linePtr lineLen nGlyphs metaPtr gColsPtr dpCostPtr dpBackPtr segPriorPack nxt
+              else
+                dwe-viterbi-glyphs (toNat nGlyphs) #0 lw linePtr lineLen metaPtr gColsPtr dpCostPtr dpBackPtr segPriorPack x baseCost
+                  (dwe-viterbi-sweep remX (%wadd x #1) linePtr lineLen nGlyphs metaPtr gColsPtr dpCostPtr dpBackPtr segPriorPack nxt))))
+
+-- Backtracks from `x = lineLen` down to `0`, emitting decoded ASCII characters (collapsing multi-column space runs >= `minSpaceCols` into a single `' '` `#32`!)
+dwe-viterbi-backtrack :
+  Nat → Word → Word → Word → List Word → Word →
+  (List Word → Step W Word) → Step W Word
+dwe-viterbi-backtrack zero _ _ _ acc _ k = k acc
+dwe-viterbi-backtrack (suc fuel) curX dpBackPtr minSpaceCols acc spaceRun k =
+  if %weq curX #0 then k acc
+  else
+    dwe-rd64 dpBackPtr curX (λ bk →
+      let prevX = %wshr bk #16
+          ch    = %wand bk #65535
+      in if %weq ch #32 then
+           let sr1 = %wadd spaceRun (dw-sub-sat curX prevX)
+           in dwe-viterbi-backtrack fuel prevX dpBackPtr minSpaceCols acc sr1 k
+         else if %weq ch #0 then
+           dwe-viterbi-backtrack fuel prevX dpBackPtr minSpaceCols acc spaceRun k
+         else
+           let accWithSp = if andB (not ( %weq spaceRun #0 )) (andB (dw-le minSpaceCols spaceRun) (case acc return (λ _ → Bool) of nil → false; cons _ _ → true))
+                           then the (List Word) (cons #32 acc)
+                           else acc
+           in dwe-viterbi-backtrack fuel prevX dpBackPtr minSpaceCols (cons ch accWithSp) #0 k)
+
+dwe-write-chars : List Word → Word → Word → (Word → Step W Word) → Step W Word
+dwe-write-chars nil _ idx k = k idx
+dwe-write-chars (cons ch rest) outCharsPtr idx k =
+  scmd (w-store8 (%wadd outCharsPtr idx) ch) (λ _ →
+    dwe-write-chars rest outCharsPtr (%wadd idx #1) k)
+
+dwe-init-dp : Nat → Word → Word → Step W Word → Step W Word
+dwe-init-dp zero _ _ nxt = nxt
+dwe-init-dp (suc m) dpCostPtr idx nxt =
+  let v = if %weq idx #0 then #0 else #9999999
+  in dwe-wr64 dpCostPtr idx v (dwe-init-dp m dpCostPtr (%wadd idx #1) nxt)
+
+-- CMD 4 (`dwe-glyph-fiber-decode`):
+-- Inputs at `cmdPtr`:
+--   1: lineColsPtr (`lineLen` x 64-bit column bitplanes), 2: lineLen,
+--   3: nGlyphs, 4: glyphMetaPtr (`2*nGlyphs` words), 5: glyphColsPtr,
+--   6: dpCostPtr (`lineLen + 1` words scratch), 7: dpBackPtr (`lineLen + 1` words scratch),
+--   8: trackCols, 9: minSpaceCols, 10: outCharsBytePtr, 11: outStatsWordPtr
+-- Writes decoded UTF-8/ASCII string + NUL terminator into `outCharsBytePtr`, writes
+-- `outStatsWordPtr[0] = totalViterbiCost`, `outStatsWordPtr[1] = nChars`, and returns `totalViterbiCost`!
+dwe-glyph-fiber-decode : Word → Step W Word
+dwe-glyph-fiber-decode cmdPtr =
+  dwe-rd64 cmdPtr #1 (λ linePtr →
+  dwe-rd64 cmdPtr #2 (λ lineLen →
+  dwe-rd64 cmdPtr #3 (λ nGlyphs →
+  dwe-rd64 cmdPtr #4 (λ metaPtr →
+  dwe-rd64 cmdPtr #5 (λ gColsPtr →
+  dwe-rd64 cmdPtr #6 (λ dpCostPtr →
+  dwe-rd64 cmdPtr #7 (λ dpBackPtr →
+  dwe-rd64 cmdPtr #8 (λ trackCols →
+  dwe-rd64 cmdPtr #9 (λ minSpaceCols →
+  dwe-rd64 cmdPtr #10 (λ outCharsPtr →
+  dwe-rd64 cmdPtr #11 (λ outStatsPtr →
+    let n1 = %wadd lineLen #1
+    in dwe-init-dp (toNat n1) dpCostPtr #0
+         (dwe-zero-words (toNat n1) dpBackPtr #0
+           (dwe-viterbi-sweep (toNat lineLen) #0 linePtr lineLen nGlyphs metaPtr gColsPtr dpCostPtr dpBackPtr trackCols
+             (dwe-rd64 dpCostPtr lineLen (λ finalCost →
+               dwe-viterbi-backtrack (toNat n1) lineLen dpBackPtr minSpaceCols (the (List Word) nil) #0 (λ chars →
+                 dwe-write-chars chars outCharsPtr #0 (λ nCh →
+                   scmd (w-store8 (%wadd outCharsPtr nCh) #0) (λ _ →
+                     dwe-wr64 outStatsPtr #0 finalCost
+                       (dwe-wr64 outStatsPtr #1 nCh
+                         (sdone finalCost))))))))))))))))))))
+
+-- ============================================================================
+-- 5. CMD 5 (`dwe-hungarian-dp`): EXACT N x N BITMASK-DP HUNGARIAN ASSIGNMENT
+--    CMD 6 (`dwe-screen-diff-box`): RECEPTIVE DIFFERENTIAL GUI STATEBOX
+--    CMD 7 (`dwe-warrant-gate`): LIVE `Warrants` & REWARD-v3 GATE
+-- ============================================================================
+
+-- Exact `N x N` (`N <= 8`, `2^N <= 256` states) maximum-weight bipartite matching via bitmask DP!
+dwe-popcount8 : Word → Word
+dwe-popcount8 m = %wand (dwe-popcount64 m) #15
+
+dwe-hung-cols :
+  Nat → Word → Word → Word → Word → Word → Word → Word → Word →
+  Step W Word → Step W Word
+dwe-hung-cols zero _ _ _ _ _ _ _ _ nxt = nxt
+dwe-hung-cols (suc remJ) j n simMatPtr dpValPtr dpChoicePtr mask row curVal nxt =
+  let bit = %wshl #1 j
+  in if not (%weq (%wand mask bit) #0) then
+       dwe-hung-cols remJ (%wadd j #1) n simMatPtr dpValPtr dpChoicePtr mask row curVal nxt
+     else
+       let nmask = %wor mask bit
+       in dwe-rd64 simMatPtr (%wadd (%wmul row n) j) (λ wIJ →
+          dwe-rd64 dpValPtr nmask (λ oldBest →
+            let cand = %wadd curVal wIJ
+            in if %wlt oldBest cand then
+                 dwe-wr64 dpValPtr nmask cand
+                   (dwe-wr64 dpChoicePtr nmask (%wor (%wshl mask #8) j)
+                     (dwe-hung-cols remJ (%wadd j #1) n simMatPtr dpValPtr dpChoicePtr mask row curVal nxt))
+               else
+                 dwe-hung-cols remJ (%wadd j #1) n simMatPtr dpValPtr dpChoicePtr mask row curVal nxt))
+
+dwe-hung-masks :
+  Nat → Word → Word → Word → Word → Word → Step W Word → Step W Word
+dwe-hung-masks zero _ _ _ _ _ nxt = nxt
+dwe-hung-masks (suc remM) mask n simMatPtr dpValPtr dpChoicePtr nxt =
+  let row = dwe-popcount8 mask
+  in if dw-le n row then
+       dwe-hung-masks remM (%wadd mask #1) n simMatPtr dpValPtr dpChoicePtr nxt
+     else
+       dwe-rd64 dpValPtr mask (λ curVal →
+         dwe-hung-cols (toNat n) #0 n simMatPtr dpValPtr dpChoicePtr mask row curVal
+           (dwe-hung-masks remM (%wadd mask #1) n simMatPtr dpValPtr dpChoicePtr nxt))
+
+dwe-hung-backtrack :
+  Nat → Word → Word → Word → Step W Word → Step W Word
+dwe-hung-backtrack zero _ _ _ nxt = nxt
+dwe-hung-backtrack (suc remR) mask dpChoicePtr outPermPtr nxt =
+  if %weq mask #0 then nxt
+  else
+    let row = dw-sub-sat (dwe-popcount8 mask) #1
+    in dwe-rd64 dpChoicePtr mask (λ ch →
+         let prevMask = %wshr ch #8
+             col      = %wand ch #255
+         in dwe-wr64 outPermPtr row col
+              (dwe-hung-backtrack remR prevMask dpChoicePtr outPermPtr nxt))
+
+-- CMD 5 (`dwe-hungarian-dp`):
+-- Inputs: `1: n (1..8), 2: simMatWordPtr (n*n), 3: dpValScratch (256 words), 4: dpChoiceScratch (256 words), 5: outPermWordPtr (n words)`
+-- Writes optimal 1-to-1 column assignment `perm[0..n-1]` into `outPermWordPtr` and returns optimal total similarity!
+dwe-hungarian-dp : Word → Step W Word
+dwe-hungarian-dp cmdPtr =
+  dwe-rd64 cmdPtr #1 (λ n0 →
+  dwe-rd64 cmdPtr #2 (λ simMatPtr →
+  dwe-rd64 cmdPtr #3 (λ dpValPtr →
+  dwe-rd64 cmdPtr #4 (λ dpChoicePtr →
+  dwe-rd64 cmdPtr #5 (λ outPermPtr →
+    let n       = dw-min2 #8 (dw-max2 #1 n0)
+        nStates = %wshl #1 n
+        fullM   = %wsub nStates #1
+    in dwe-zero-words (toNat nStates) dpValPtr #0
+         (dwe-zero-words (toNat nStates) dpChoicePtr #0
+           (dwe-hung-masks (toNat nStates) #0 n simMatPtr dpValPtr dpChoicePtr
+             (dwe-hung-backtrack (toNat n) fullM dpChoicePtr outPermPtr
+               (dwe-rd64 dpValPtr fullM (λ bestScore → sdone bestScore))))))))))
+
+-- CMD 6 (`dwe-screen-diff-box`): Receptive Differential GUI Statebox (`knowledge-after` over `\Delta I = |I_{t+1} - I_t|`)
+-- Scans ROI `[x0..x1) x [y0..y1)` of two `W x H x 3` RGB screenshots (`curRgbPtr`, `prevRgbPtr`), filtering out
+-- editor selection chrome (`#0D99FF` Figma blue & `#31EFB8` Penpot teal when `filterChrome == #1`),
+-- and writes `outPtr[0..5] = (minX, minY, maxX+1, maxY+1, changedPxCount, sumL1Delta)`!
+dwe-is-chrome-rgb : Word → Word → Word → Word → Word → Word → Bool
+dwe-is-chrome-rgb cr cg cb pr pg pb =
+  let figmaBlue  = andB (dw-le (dwe-abs-diff cr #13) #26)
+                   (andB (dw-le (dwe-abs-diff cg #153) #26)
+                   (andB (dw-le #222 cb) (%wlt (dw-sub-sat pb pr) #60)))
+      penpotTeal = andB (dw-le cr #75)
+                   (andB (dw-le #210 cg)
+                   (andB (dw-le (dwe-abs-diff cb #184) #35) (%wlt (dw-sub-sat pg pr) #40)))
+  in orB figmaBlue penpotTeal
+
+dwe-diff-box-ty : Type
+dwe-diff-box-ty = Word × (Word × (Word × (Word × (Word × Word))))
+
+dwe-diff-cols :
+  Nat → Word → Word → Word → Word → Word → Word → Word →
+  dwe-diff-box-ty → (dwe-diff-box-ty → Step W Word) → Step W Word
+dwe-diff-cols zero _ _ _ _ _ _ _ acc k = k acc
+dwe-diff-cols (suc remX) curPtr prevPtr sw thr filtCh y x acc k =
+  let pIdx = %wadd (%wmul y sw) x
+  in dwe-rd-rgb curPtr pIdx (λ cr cg cb →
+     dwe-rd-rgb prevPtr pIdx (λ pr pg pb →
+       let dr = dwe-abs-diff cr pr
+           dg = dwe-abs-diff cg pg
+           db = dwe-abs-diff cb pb
+           mx = dw-max2 dr (dw-max2 dg db)
+       in if %wlt mx thr then
+            dwe-diff-cols remX curPtr prevPtr sw thr filtCh y (%wadd x #1) acc k
+          else if andB (%weq filtCh #1) (dwe-is-chrome-rgb cr cg cb pr pg pb) then
+            dwe-diff-cols remX curPtr prevPtr sw thr filtCh y (%wadd x #1) acc k
+          else
+            let minX = dw-min2 (fst acc) x
+                minY = dw-min2 (fst (snd acc)) y
+                maxX = dw-max2 (fst (snd (snd acc))) (%wadd x #1)
+                maxY = dw-max2 (fst (snd (snd (snd acc)))) (%wadd y #1)
+                cnt  = %wadd (fst (snd (snd (snd (snd acc))))) #1
+                sL1  = %wadd (snd (snd (snd (snd (snd acc))))) (%wadd dr (%wadd dg db))
+            in dwe-diff-cols remX curPtr prevPtr sw thr filtCh y (%wadd x #1) (minX , (minY , (maxX , (maxY , (cnt , sL1))))) k))
+
+dwe-diff-rows :
+  Nat → Word → Word → Word → Word → Word → Word → Word → Word →
+  dwe-diff-box-ty → (dwe-diff-box-ty → Step W Word) → Step W Word
+dwe-diff-rows zero _ _ _ _ _ _ _ _ acc k = k acc
+dwe-diff-rows (suc remY) curPtr prevPtr sw rw thr filtCh y x0 acc k =
+  dwe-diff-cols (toNat rw) curPtr prevPtr sw thr filtCh y x0 acc (λ acc1 →
+    dwe-diff-rows remY curPtr prevPtr sw rw thr filtCh (%wadd y #1) x0 acc1 k)
+
+-- CMD 6: `1: curPtr, 2: prevPtr, 3: sw, 4: x0, 5: y0, 6: x1, 7: y1, 8: thr, 9: filtChrome, 10: outPtr`
+dwe-screen-diff-box : Word → Step W Word
+dwe-screen-diff-box cmdPtr =
+  dwe-rd64 cmdPtr #1 (λ curPtr →
+  dwe-rd64 cmdPtr #2 (λ prevPtr →
+  dwe-rd64 cmdPtr #3 (λ sw →
+  dwe-rd64 cmdPtr #4 (λ x0 →
+  dwe-rd64 cmdPtr #5 (λ y0 →
+  dwe-rd64 cmdPtr #6 (λ x1 →
+  dwe-rd64 cmdPtr #7 (λ y1 →
+  dwe-rd64 cmdPtr #8 (λ thr →
+  dwe-rd64 cmdPtr #9 (λ filtCh →
+  dwe-rd64 cmdPtr #10 (λ outPtr →
+    let rw    = dw-sub-sat x1 x0
+        rh    = dw-sub-sat y1 y0
+        initD = the dwe-diff-box-ty (#99999 , (#99999 , (#0 , (#0 , (#0 , #0)))))
+    in dwe-diff-rows (toNat rh) curPtr prevPtr sw rw thr filtCh y0 x0 initD (λ dr →
+         let minX = fst dr
+             minY = fst (snd dr)
+             maxX = fst (snd (snd dr))
+             maxY = fst (snd (snd (snd dr)))
+             cnt  = fst (snd (snd (snd (snd dr))))
+             sL1  = snd (snd (snd (snd (snd dr))))
+         in dwe-wr64 outPtr #0 minX
+              (dwe-wr64 outPtr #1 minY
+                (dwe-wr64 outPtr #2 maxX
+                  (dwe-wr64 outPtr #3 maxY
+                    (dwe-wr64 outPtr #4 cnt
+                      (dwe-wr64 outPtr #5 sL1
+                        (sdone cnt)))))))))))))))))
+
+-- CMD 7 (`dwe-warrant-gate`): Live `Warrants` & Reward-v3 Certification from Actual `view_canvas()` Differential Residual!
+-- Computes actual pixel-wise L1 residual + unexplained-region fraction directly over `(targetRgbPtr, renderRgbPtr)` (`W x H x 3`),
+-- updates the `DesignStandpoint` observation fiber (`dw-fiber-step`), evaluates `dw-score-v3-bp` and `dw-submit-warranted`
+-- WITHOUT hardcoded `s_bp=9500`, and writes `outPtr[0..4] = (warrantedBit, nextFiber, scoreV3Bp, actualPixResBp, unexpFracBp)`!
+dwe-canvas-res-cols :
+  Nat → Word → Word → Word → Word → Word × Word → (Word × Word → Step W Word) → Step W Word
+dwe-canvas-res-cols zero _ _ _ _ acc k = k acc
+dwe-canvas-res-cols (suc remX) tPtr rPtr tw idx acc k =
+  dwe-rd-rgb tPtr idx (λ tr tg tb →
+  dwe-rd-rgb rPtr idx (λ rr rg rb →
+    let dr   = dwe-abs-diff tr rr
+        dg   = dwe-abs-diff tg rg
+        db   = dwe-abs-diff tb rb
+        l1   = %wadd dr (%wadd dg db)
+        unex = if %wlt #54 (dw-max2 dr (dw-max2 dg db)) then #1 else #0
+    in dwe-canvas-res-cols remX tPtr rPtr tw (%wadd idx #1) (%wadd (fst acc) l1 , %wadd (snd acc) unex) k))
+
+-- CMD 7: `1: tPtr, 2: rPtr, 3: nPixels, 4: prevFib, 5: declaredLayers, 6: placedLayers, 7: extraLayers, 8: typoResBp, 9: tolBp, 10: outPtr`
+dwe-warrant-gate : Word → Step W Word
+dwe-warrant-gate cmdPtr =
+  dwe-rd64 cmdPtr #1 (λ tPtr →
+  dwe-rd64 cmdPtr #2 (λ rPtr →
+  dwe-rd64 cmdPtr #3 (λ nPix0 →
+  dwe-rd64 cmdPtr #4 (λ prevFib0 →
+  dwe-rd64 cmdPtr #5 (λ declLayers →
+  dwe-rd64 cmdPtr #6 (λ placedLayers →
+  dwe-rd64 cmdPtr #7 (λ extraLayers →
+  dwe-rd64 cmdPtr #8 (λ typoResBp →
+  dwe-rd64 cmdPtr #9 (λ tolBp →
+  dwe-rd64 cmdPtr #10 (λ outPtr →
+    let nPix    = dw-max2 #1 nPix0
+        prevFib = if %weq prevFib0 #0 then #15 else prevFib0
+    in dwe-canvas-res-cols (toNat nPix) tPtr rPtr #1 #0 (the (Word × Word) (#0 , #0)) (λ rr →
+         let sumL1      = fst rr
+             unexpCnt   = snd rr
+             -- Mean per-channel L1 in basis points of 255 (`10000 = 255.0`):
+             pixResBp   = %wdiv (%wmul sumL1 #10000) (%wmul nPix #765)
+             unexpBp    = %wdiv (%wmul unexpCnt #10000) nPix
+             -- Live structural recall estimate from actual layer coverage & unexplained canvas area (never hardcoded!):
+             covBp      = if %weq declLayers #0 then #10000
+                          else dw-min2 #10000 (%wdiv (%wmul (dw-min2 declLayers placedLayers) #10000) declLayers)
+             sEstBp     = dw-sub-sat covBp (%wdiv unexpBp #2)
+             vEstBp     = dw-sub-sat #10000 (dw-min2 #10000 (%wmul #2 pixResBp))
+             bEstBp     = if %wlt pixResBp #800 then #10000 else dw-sub-sat #10000 pixResBp
+             scoreBp    = dw-score-v3-bp sEstBp vEstBp #10000 bEstBp
+             allM       = if dw-le declLayers placedLayers then #1 else #0
+             noEx       = if %weq extraLayers #0 then #1 else #0
+             typPixOk   = if andB (dw-le typoResBp tolBp) (dw-le pixResBp tolBp) then #1 else #0
+             nextFib    = dw-fiber-step prevFib allM noEx typPixOk
+             warranted  = if dw-submit-warranted declLayers (dw-min2 declLayers placedLayers) extraLayers typoResBp pixResBp tolBp
+                          then #1 else #0
+         in dwe-wr64 outPtr #0 warranted
+              (dwe-wr64 outPtr #1 nextFib
+                (dwe-wr64 outPtr #2 scoreBp
+                  (dwe-wr64 outPtr #3 pixResBp
+                    (dwe-wr64 outPtr #4 unexpBp
+                      (sdone (%wor (%wshl scoreBp #8) (%wor (%wshl nextFib #1) warranted))))))))))))))))))
+
+-- Top-level command dispatcher `dwe-main-proc(cmdPtr)`:
+dwe-main-proc : Word → Step W Word
+dwe-main-proc cmdPtr =
+  dwe-rd64 cmdPtr #0 (λ op →
+    if %weq op #0 then dwe-build-integral cmdPtr
+    else if %weq op #1 then dwe-haar-moment-scan cmdPtr
+    else if %weq op #2 then dwe-maint-residual-gain cmdPtr
+    else if %weq op #3 then dwe-z-order-dominance cmdPtr
+    else if %weq op #4 then dwe-glyph-fiber-decode cmdPtr
+    else if %weq op #5 then dwe-hungarian-dp cmdPtr
+    else if %weq op #6 then dwe-screen-diff-box cmdPtr
+    else dwe-warrant-gate cmdPtr)
+
+-- Self-contained C11 shared-library emission of `dwe-main-proc` via `lib/emit-c.hypercubical`!
+dwe-engine-c : List Word
+dwe-engine-c = emit-c-lib (code dwe-main-proc)

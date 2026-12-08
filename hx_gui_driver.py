@@ -1,6 +1,11 @@
 #!/usr/bin/env python3
 """
-hx_gui_driver.py — Pure Visual 1280x800 Screenshot + Mouse/Keyboard Driver Across All 8 Open GUI Apps
+hx_gui_driver.py — Pure Visual 1280x800 Receptive Statebox GUI Driver Across All 8 Open GUI Apps
+
+Powered by checked `experiments/designworld/designworld-engine.hypercubical` -> `libhx_designworld.so`:
+  * CMD 4 (`dwe-glyph-fiber-decode`): 64-bit Font-Dictionary Glyph-Fiber UI & FileChooser token decoding (ZERO `pytesseract`!)
+  * CMD 6 (`dwe-screen-diff-box`): Receptive differential GUI statebox (`|I_{t+1} - I_t|` with `#0D99FF` / `#31EFB8` selection-chrome stripping)
+  * CMD 7 (`dwe-warrant-gate`): Live `Warrants` & Reward-v3 pixel contraction certification over the active artboard
 
 Supported Open DesignWorld-Bench GUI Environments (Zero DOM / Zero Server Access):
   1. `figma`            (Studio UI3 web editor)
@@ -17,86 +22,19 @@ from __future__ import annotations
 
 import math
 import re
-from dataclasses import dataclass
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 
 import cv2
 import numpy as np
-import pytesseract
-from PIL import Image
 
 import rollout
 from designgym.core.doc import DesignDoc, Element
 from designgym.core.fonts import FontRegistry
 
-from hx_designworld_elf import HXDesignWorldElf
+from hx_designworld_kernel import GuiWordBox, HXDesignWorldKernel
 import hx_inverse_render as hxir
 
-
-@dataclass
-class OcrBox:
-    text: str
-    x: int
-    y: int
-    w: int
-    h: int
-    conf: float
-
-    @property
-    def cx(self) -> int:
-        return self.x + self.w // 2
-
-    @property
-    def cy(self) -> int:
-        return self.y + self.h // 2
-
-
-_OCR_CACHE: Dict[Tuple[bytes, Tuple[int, int, int, int]], List[OcrBox]] = {}
-
-
-def ocr_screen_boxes(rgb: np.ndarray, roi: Optional[Tuple[int, int, int, int]] = None) -> List[OcrBox]:
-    import hashlib
-
-    x0, y0, x1, y1 = roi if roi is not None else (0, 0, rgb.shape[1], rgb.shape[0])
-    x0, y0 = max(0, x0), max(0, y0)
-    x1, y1 = min(rgb.shape[1], x1), min(rgb.shape[0], y1)
-    if x1 - x0 < 12 or y1 - y0 < 10:
-        return []
-    sub = np.ascontiguousarray(rgb[y0:y1, x0:x1])
-    ckey = (hashlib.blake2b(sub.data, digest_size=12).digest(), (x0, y0, x1, y1))
-    cached = _OCR_CACHE.get(ckey)
-    if cached is not None:
-        return cached
-    gray = cv2.cvtColor(sub, cv2.COLOR_RGB2GRAY)
-    # Dark-theme editors/dialogs (`powerpoint`, `photoshop`, `penpot`, `inkscape-desktop`) have median luminance < 125
-    if float(np.median(gray)) < 125.0:
-        gray = 255 - gray
-    up = cv2.resize(gray, (0, 0), fx=2.0, fy=2.0, interpolation=cv2.INTER_CUBIC)
-    try:
-        data = pytesseract.image_to_data(Image.fromarray(up), config="--oem 3 --psm 6", output_type=pytesseract.Output.DICT)
-    except Exception:
-        return []
-    out: List[OcrBox] = []
-    for i in range(len(data.get("text", []))):
-        txt = str(data["text"][i] or "").strip()
-        conf_s = str(data["conf"][i])
-        conf = float(conf_s) if conf_s not in ("", "-1") else -1.0
-        if not txt or conf < 18.0:
-            continue
-        out.append(
-            OcrBox(
-                text=txt,
-                x=x0 + int(data["left"][i]) // 2,
-                y=y0 + int(data["top"][i]) // 2,
-                w=max(1, int(data["width"][i]) // 2),
-                h=max(1, int(data["height"][i]) // 2),
-                conf=conf,
-            )
-        )
-    if len(_OCR_CACHE) > 64:
-        _OCR_CACHE.clear()
-    _OCR_CACHE[ckey] = out
-    return out
+OcrBox = GuiWordBox
 
 
 def clamp_pt(x: float, y: float, vw: int = 1280, vh: int = 800) -> List[int]:
@@ -104,7 +42,7 @@ def clamp_pt(x: float, y: float, vw: int = 1280, vh: int = 800) -> List[int]:
 
 
 class HXVisualGuiDriver:
-    """Closed-loop visual CUA state machine across all 8 open DesignWorld GUI apps."""
+    """Closed-loop receptive statebox CUA driver across all 8 open DesignWorld GUI apps."""
 
     FOLDERS = ("Downloads", "Desktop", "Pictures", "Documents")
 
@@ -114,13 +52,13 @@ class HXVisualGuiDriver:
         parsed: hxir.ParsedInstructions,
         system_text: str,
         public_fonts: FontRegistry,
-        elf: HXDesignWorldElf,
+        kernel: HXDesignWorldKernel,
         mk_call: Callable[[str, Dict[str, Any]], rollout.Call],
     ) -> None:
         self.parsed = parsed
         self.system_text = system_text
         self.public_fonts = public_fonts
-        self.elf = elf
+        self.kernel = kernel
         self._mk_call = mk_call
 
         self.skin: Optional[str] = None
@@ -131,6 +69,7 @@ class HXVisualGuiDriver:
         self._filenames: List[str] = list(parsed.image_filenames)
         if not self._filenames and parsed.assets:
             self._filenames = [f"{a['id']}.png" for a in parsed.assets]
+        self._extra_lex: Tuple[str, ...] = tuple(list(self._filenames) + list(self.parsed.fonts_used))
         self._probe_idx: int = 0
         self._probe_stage: str = "open_dialog"
         self._nav_queue: List[Tuple[str, bool]] = []
@@ -155,6 +94,14 @@ class HXVisualGuiDriver:
         self._build_substage: str = "start"
         self._turn_count: int = 0
 
+    def _screen_boxes(self, rgb: np.ndarray, roi: Optional[Tuple[int, int, int, int]] = None) -> List[GuiWordBox]:
+        return self.kernel.decode_gui_screen_boxes(
+            rgb=rgb,
+            fonts=self.public_fonts,
+            roi=roi,
+            extra_lexicon=self._extra_lex,
+        )
+
     def observe_results(
         self,
         pairs: Sequence[Tuple[rollout.Call, rollout.ToolOutcome]],
@@ -166,9 +113,10 @@ class HXVisualGuiDriver:
     def _detect_skin_and_artboard(self, screen: np.ndarray) -> None:
         sh, sw = screen.shape[:2]
         sys_low = self.system_text.lower()
-        top_boxes = ocr_screen_boxes(screen, (0, 0, sw, 105))
-        left_boxes = ocr_screen_boxes(screen, (0, 35, 250, 520))
-        vocab = " ".join(b.text for b in (top_boxes + left_boxes)).lower()
+        top_boxes = self._screen_boxes(screen, (0, 0, sw, 108))
+        left_boxes = self._screen_boxes(screen, (0, 35, 260, 520))
+        right_boxes = self._screen_boxes(screen, (1010, 0, sw, 300))
+        vocab = " ".join(b.text for b in (top_boxes + left_boxes + right_boxes)).lower()
 
         if "you operate penpot" in sys_low:
             self.skin = "penpot"
@@ -179,16 +127,16 @@ class HXVisualGuiDriver:
         elif any(k in vocab for k in ("drafts", "frame", "pages")):
             self.skin = "figma"
             self.stage_bounds = (298, 20, 998, 720)
-        elif any(k in vocab for k in ("upload", "media", "elements", "keywords")):
+        elif any(k in vocab for k in ("upload", "uploads", "media", "elements", "keywords", "templates")):
             self.skin = "canva"
             self.stage_bounds = (365, 58, 1255, 742)
-        elif any(k in vocab for k in ("auto-select", "select view window", "layer type")):
+        elif any(k in vocab for k in ("auto-select", "window", "channels", "paths", "properties")):
             self.skin = "photoshop"
             self.stage_bounds = (48, 72, 955, 755)
-        elif "home" in vocab and "insert" in vocab:
+        elif "insert" in vocab and ("home" in vocab or "design" in vocab or "transitions" in vocab):
             self.skin = "powerpoint"
             self.stage_bounds = (180, 122, 1255, 755)
-        elif "object" in vocab or "no objects" in vocab:
+        elif "object" in vocab or "objects" in vocab or "stroke" in vocab:
             self.skin = "inkscape"
             self.stage_bounds = (48, 70, 965, 735)
         else:
@@ -252,21 +200,23 @@ class HXVisualGuiDriver:
         return [self._mk_call("key", {"keys": "ctrl+shift+k"})]
 
     def _dialog_still_open(self, screen: np.ndarray) -> bool:
-        boxes = ocr_screen_boxes(screen)
+        boxes = self._screen_boxes(screen)
         words = {b.text.lower().strip(":.,") for b in boxes}
         # In GTK3 Inkscape (`inkscape-desktop`), double-clicking a PNG/SVG pops `"png bitmap image import"` or `"SVG Input"` (`DPI for rendered SVG`):
         # treat the file chooser as done so `post_open` / `post_build_open` clicks `OK` to confirm import!
         if "bitmap" in words or "dpi" in words or ("svg" in words and "import" in words):
             return False
-        if "select" in words and "import" in words:
+        if "select" in words and ("import" in words or "file" in words):
             return True
         xdg_hits = len(words & {"downloads", "documents", "pictures", "desktop", "recent", "recents", "locations", "favorites"})
         if xdg_hits >= 3:
             return True
-        if xdg_hits >= 2 and ("cancel" in words or "open" in words or "search" in words):
+        if xdg_hits >= 1 and ("cancel" in words or "open" in words):
             return True
-        if "cancel" in words and any(w in words for w in ("open", "import", "place")) and any(
-            w in words for w in ("name", "size", "kind", "modified", "search")
+        if xdg_hits >= 2 and "search" in words:
+            return True
+        if "cancel" in words and any(
+            w in words for w in ("open", "import", "place", "name", "size", "kind", "modified", "search", "files", "items")
         ):
             return True
         return False
@@ -274,7 +224,7 @@ class HXVisualGuiDriver:
     def _confirm_inkscape_import_calls(self, screen: np.ndarray) -> List[rollout.Call]:
         if self.skin == "inkscape-desktop":
             ok_box = next(
-                (b for b in ocr_screen_boxes(screen, (250, 220, 1000, 740)) if b.text.strip().lower() == "ok" and b.y > 420),
+                (b for b in self._screen_boxes(screen, (250, 220, 1000, 740)) if b.text.strip().lower() == "ok" and b.y > 420),
                 None,
             )
             if ok_box is not None:
@@ -306,72 +256,135 @@ class HXVisualGuiDriver:
 
     def _find_filename_hit_in_dialog(self, boxes: Sequence[OcrBox], filename: str) -> Optional[Tuple[int, int]]:
         """Finds `filename` (including CSS-truncated Name-column stems and `(k)`-indexed duplicates) inside the file list."""
+        import difflib
+
+        def _hom_alnum(s: str) -> str:
+            t = (
+                s.lower()
+                .replace("1", "l")
+                .replace("!", "l")
+                .replace("|", "l")
+                .replace("i", "l")
+                .replace("0", "o")
+                .replace("q", "g")
+                .replace("<", "s")
+                .replace("rn", "m")
+            )
+            return re.sub(r"[^a-z0-9]", "", t)
+
         stem = filename.rsplit(".", 1)[0].lower()
         fname_low = filename.lower()
         stem_compact = re.sub(r"[^a-z0-9]", "", stem)
+        stem_hom = _hom_alnum(stem)
         want_num_m = re.search(r"\((\d+)\)", fname_low)
         want_num = want_num_m.group(1) if want_num_m else None
 
-        min_cx = 135 if self.skin == "inkscape-desktop" else 260
-        min_cy = 88 if self.skin == "inkscape-desktop" else 130
+        cancel_top = next((b for b in boxes if b.text.lower().strip() == "cancel" and b.cx < 360 and b.cy < 210), None)
+        search_top = next((b for b in boxes if b.text.lower().strip() == "search" and b.y < 240 and b.cx > 450), None)
+        if self.skin == "inkscape-desktop":
+            min_cx = 135
+        elif cancel_top is not None:
+            min_cx = 392
+        else:
+            min_cx = 325
+        min_cy = 88 if self.skin == "inkscape-desktop" else (max(130, search_top.y + search_top.h + 20) if search_top is not None else 130)
         max_cy = 710 if self.skin == "inkscape-desktop" else 655
-        max_name_cx = 540 if self.skin == "inkscape-desktop" else 575
+        max_name_cx = 540 if self.skin == "inkscape-desktop" else 595
 
         file_area = [b for b in boxes if min_cx <= b.cx <= 955 and min_cy <= b.cy <= max_cy]
         rows: List[List[OcrBox]] = []
         for b in sorted(file_area, key=lambda z: (z.cy, z.cx)):
             placed_r = False
             for r in rows:
-                if abs(b.cy - r[0].cy) <= 12 and (b.x - (r[-1].x + r[-1].w)) <= 75:
+                if abs(b.cy - r[0].cy) <= 12 and (b.x - (r[-1].x + r[-1].w)) <= 85:
                     r.append(b)
                     placed_r = True
                     break
             if not placed_r:
                 rows.append([b])
 
+        best_hit: Optional[Tuple[float, Tuple[int, int]]] = None
+        unnumbered_stem_Matches: List[Tuple[float, Tuple[int, int]]] = []
+        competing_numbered_stems = 0
+        stem_base_want = _hom_alnum(re.sub(r"\(\d+\)", "", stem)) if want_num is not None else ""
+
         for r in rows:
             joined = " ".join(x.text for x in r).lower().strip()
             compact = joined.replace(" ", "")
-            if any(bad in joined for bad in (".pdf", ".docx", ".xlsx", ".zip")):
+            if any(bad in joined for bad in (".pdf", ".docx", ".xlsx", ".zip", "pdt", "zrp")):
                 continue
-            # Disambiguate `ornament (2).png` vs `ornament (7).png` vs unnumbered `ornament.png`
-            row_nums = re.findall(r"\((\d+)\)", joined)
+
+            name_toks = [x.text.lower().strip() for x in r if x.cx <= max_name_cx and x.text.lower().strip() != "name"]
+            if not name_toks:
+                continue
+            name_joined = " ".join(name_toks).strip()
+            # Detect `(2)`, `{2k`, `(?T` -> `7`, `(8t` duplicate indices in `name_joined`
+            norm_br = name_joined.replace("{", "(").replace("[", "(").replace("}", ")").replace("?", "7")
+            row_nums = re.findall(r"\((\d+)", norm_br)
             if want_num is not None:
                 if row_nums and want_num not in row_nums:
+                    name_b_chk = _hom_alnum(re.sub(r"\(\d+.*", "", norm_br))
+                    if difflib.SequenceMatcher(None, stem_base_want[: max(4, len(name_b_chk))], name_b_chk).ratio() >= 0.60:
+                        competing_numbered_stems += 1
+                    continue
+                if not row_nums:
+                    # Fallback candidate when `(8)` decoded as digits `011` without `(`: accept ONLY if unique base stem!
+                    first_tok_base = _hom_alnum(re.sub(r"[\.\-](png|pnq|p09|jpg|jpeg|webp|gif|svg).*$", "", name_toks[0]))
+                    sim_u = difflib.SequenceMatcher(None, stem_base_want, first_tok_base[: len(stem_base_want) + 2]).ratio()
+                    if sim_u >= 0.78:
+                        b0 = min(r, key=lambda z: z.x)
+                        unnumbered_stem_Matches.append((sim_u, (b0.cx, b0.cy)))
                     continue
             elif row_nums:
                 continue
 
-            name_toks = [x.text.lower().strip() for x in r if x.cx <= max_name_cx and x.text.lower().strip() != "name"]
-            name_joined = " ".join(name_toks).strip()
-            name_stem = re.sub(r"\.(png|jpg|jpeg|webp|gif|svg).*$", "", name_joined)
+            name_stem = re.sub(r"[\.\-](png|pnq|p09|jpg|jpeq|jpeg|webp|gif|svg).*$", "", norm_br)
             name_alnum = re.sub(r"[^a-z0-9]", "", name_stem)
+            name_hom = _hom_alnum(name_stem)
+            if len(name_hom) < 3:
+                continue
 
-            is_trunc_prefix = (
-                len(name_alnum) >= 8
-                and len(stem_compact) >= len(name_alnum)
-                and stem_compact.startswith(name_alnum[: min(len(name_alnum), 18)])
-            )
-            if (
-                fname_low in joined
-                or fname_low.replace(" ", "") in compact
-                or stem in joined
-                or stem.replace(" ", "") in compact
-                or (want_num is not None and want_num in row_nums and len(name_alnum) >= 4 and stem_compact[:4] == name_alnum[:4])
-                or is_trunc_prefix
-            ):
-                b0 = r[0]
+            if fname_low in joined or fname_low.replace(" ", "") in compact or stem in joined or stem.replace(" ", "") in compact:
+                b0 = min(r, key=lambda z: z.x)
                 return (b0.cx, b0.cy)
+
+            if want_num is not None and want_num in row_nums:
+                name_base = _hom_alnum(re.sub(r"\(\d+.*", "", norm_br))
+                sim_num = difflib.SequenceMatcher(None, stem_base_want[: max(4, len(name_base))], name_base).ratio()
+                if sim_num >= 0.56:
+                    b0 = min(r, key=lambda z: z.x)
+                    cand = (sim_num + 0.25, (b0.cx, b0.cy))
+                    if best_hit is None or cand[0] > best_hit[0]:
+                        best_hit = cand
+                continue
+
+            cmp_len = min(len(stem_hom), max(len(name_hom), min(len(stem_hom), 6)))
+            target_pref = stem_hom[:cmp_len]
+            sim = difflib.SequenceMatcher(None, target_pref, name_hom[: len(target_pref) + 2]).ratio()
+            min_sim = 0.72 if len(stem_hom) <= 7 else 0.64
+            if (
+                (len(name_alnum) >= 6 and len(stem_compact) >= len(name_alnum) and stem_compact.startswith(name_alnum[: min(len(name_alnum), 18)]))
+                or (len(name_hom) >= 4 and sim >= min_sim)
+            ):
+                b0 = min(r, key=lambda z: z.x)
+                if best_hit is None or sim > best_hit[0]:
+                    best_hit = (sim, (b0.cx, b0.cy))
+
+        if best_hit is not None:
+            return best_hit[1]
+        if want_num is not None and len(unnumbered_stem_Matches) == 1 and competing_numbered_stems == 0:
+            return unnumbered_stem_Matches[0][1]
         return None
 
     def _pick_file_in_dialog(self, screen: np.ndarray, filename: str) -> Tuple[str, List[rollout.Call], bool]:
-        boxes = ocr_screen_boxes(screen)
-        # Isolated file-list pane OCR prevents Tesseract --psm 6 from merging left-sidebar labels (`Desktop`, `Documents`)
-        # with same-y file/folder rows (`website`, `Folder`), lifting row recall to ~96%!
+        boxes = self._screen_boxes(screen)
+        cancel_top_chk = next((b for b in boxes if b.text.lower().strip() == "cancel" and b.cx < 360 and b.cy < 210), None)
         if self.skin == "inkscape-desktop":
-            list_boxes = ocr_screen_boxes(screen, (130, 62, 1080, 735))
+            list_boxes = self._screen_boxes(screen, (130, 62, 1080, 735))
+        elif cancel_top_chk is not None:
+            list_boxes = self._screen_boxes(screen, (392, 110, 965, 650))
         else:
-            list_boxes = ocr_screen_boxes(screen, (315, 110, 965, 650))
+            list_boxes = self._screen_boxes(screen, (325, 110, 965, 650))
 
         # 1. Windows FileChooser (`File name:` bottom box opens ANY workspace file across all folders & subfolders in 1 turn!)
         for i, b in enumerate(boxes):
@@ -402,7 +415,11 @@ class HXVisualGuiDriver:
 
         # 3. Ensure List View is active BEFORE leaving the current folder (`lastPlace` may already hold the file wrapped in grid view!)
         already_list_view = self.skin == "inkscape-desktop" or any(
-            b.text.strip() in ("Kind", "Type", "Modified") and 65 <= b.y <= 285 and b.cx >= 480
+            (
+                (b.text.strip() in ("Kind", "Type", "Modified", "Size") and 65 <= b.y <= 285 and b.cx >= 480)
+                or (b.text.strip() == "Name" and 85 <= b.y <= 250 and 325 <= b.cx <= 500)
+                or (b.text.strip() in ("KB", "KlB") and 140 <= b.y <= 580 and b.cx >= 680)
+            )
             for b in (list_boxes + boxes)
         )
         if already_list_view:
@@ -410,24 +427,29 @@ class HXVisualGuiDriver:
 
         search_box = next((b for b in boxes if b.text.lower().strip() == "search" and b.y < 265 and b.cx > 450), None)
         fav_box = next((b for b in boxes if b.text.lower().strip() == "favorites" and b.cx < 340 and b.cy < 280), None)
-        cancel_box = next((b for b in boxes if b.text.lower().strip() == "cancel" and b.cx < 340 and b.cy < 210), None)
-        open_box = next((b for b in boxes if b.text.lower().strip() == "open" and b.cx > 600 and b.cy < 210), None)
+        loc_box = next((b for b in boxes if b.text.lower().strip() == "locations" and b.cx < 340 and b.cy < 420), None)
+        cancel_top = next((b for b in boxes if b.text.lower().strip() == "cancel" and b.cx < 360 and b.cy < 210), None)
+        open_top = next((b for b in boxes if b.text.lower().strip() == "open" and b.cx > 600 and b.cy < 210), None)
 
         if not self._list_view_set:
             self._list_view_set = True
-            if fav_box is not None:
-                ly = search_box.cy if search_box is not None else (fav_box.y - 43)
-                list_btn_pt = clamp_pt(fav_box.x + 165, ly)
-            elif cancel_box is not None and open_box is not None:
-                ly = search_box.cy if search_box is not None else (open_box.cy + 56)
-                list_btn_pt = clamp_pt(open_box.x + open_box.w - 10, ly)
-            elif cancel_box is not None:
-                ly = search_box.cy if search_box is not None else (cancel_box.y + 54)
-                list_btn_pt = clamp_pt(cancel_box.x + 602, ly)
+            # macOS theme (`Favorites`/`Locations` in left sidebar and `Cancel` at bottom-right, NOT top-left):
+            # `[Grid | List]` segmented button sits at `x = fav_box.x + 165` (`~623`) on toolbar row!
+            if cancel_top is None and (fav_box is not None or loc_box is not None):
+                ref_x = fav_box.x if fav_box is not None else loc_box.x
+                ly = search_box.cy if search_box is not None else ((fav_box.y - 43) if fav_box is not None else 92)
+                list_btn_pt = clamp_pt(ref_x + 465 if ref_x < 200 else ref_x + 165, ly)
+            elif search_box is not None and cancel_top is not None:
+                # Linux GTK-web theme (`Cancel` top-left, `Search` at x=766, List View icon at x=977 = search_box.x + 211)!
+                list_btn_pt = clamp_pt(search_box.x + 211, search_box.cy)
+            elif cancel_top is not None and open_top is not None:
+                list_btn_pt = clamp_pt(open_top.x + open_top.w - 10, open_top.cy + 46)
+            elif cancel_top is not None:
+                list_btn_pt = clamp_pt(cancel_top.x + 774, cancel_top.cy + 46)
             elif search_box is not None:
-                list_btn_pt = clamp_pt(search_box.x + 195, search_box.cy)
+                list_btn_pt = clamp_pt(search_box.x + 211, search_box.cy)
             else:
-                list_btn_pt = [790, 215]
+                list_btn_pt = [977, 153]
             return (
                 f"FileChooser: switch to List View at {list_btn_pt} for unwrapped filenames and Kind=Folder rows.",
                 [self._mk_call("left_click", {"coordinate": list_btn_pt})],
@@ -437,7 +459,7 @@ class HXVisualGuiDriver:
         # 3b. Below-the-fold recovery when the folder has >9 files (e.g. 16-layer medium designs):
         #     use Search filter on Web/Penpot or mouse-wheel scroll on GTK3 Inkscape!
         no_results = any("no results" in (b.text.lower()) for b in list_boxes) or (
-            any(b.text.lower().strip() == "no" for b in list_boxes) and any(b.text.lower().strip() == "results" for b in list_boxes)
+            any(b.text.lower().strip() == "no" for b in list_boxes) and any(b.text.lower().strip() in ("results", "items") for b in list_boxes)
         )
         if self._discovered_ws_folder is not None and not no_results:
             if self.skin != "inkscape-desktop" and search_box is not None and not getattr(self, "_search_typed", False):
@@ -481,9 +503,10 @@ class HXVisualGuiDriver:
                 )
             return (f"FileChooser: wait for sidebar {folder_name}.", [self._mk_call("wait", {"duration": 0.2})], False)
 
-        # `enter_subfolder == True`: 1) check `"Folder"` in Kind column; 2) check extensionless top Name row (e.g. `website`, `campaign`, `Spring sale`)!
+        # `enter_subfolder == True`: 1) check `"Folder"` in Kind column; 2) check extensionless top Name row BELOW breadcrumb/header!
+        breadcrumb_floor = (search_box.y + search_box.h + 26) if search_box is not None else (92 if self.skin == "inkscape-desktop" else 195)
         folder_kind_row = next(
-            (b for b in list_boxes if 600 <= b.cx <= 1020 and 115 <= b.cy <= 580 and b.text.lower().strip() == "folder"),
+            (b for b in list_boxes if 600 <= b.cx <= 1020 and max(115, breadcrumb_floor) <= b.cy <= 580 and b.text.lower().strip() == "folder"),
             None,
         )
         if folder_kind_row is not None:
@@ -495,16 +518,21 @@ class HXVisualGuiDriver:
             )
 
         name_hdr = next(
-            (b for b in list_boxes if 135 <= b.cx <= 420 and 65 <= b.cy <= 275 and b.text.strip().lower() == "name"),
+            (
+                b for b in list_boxes
+                if 135 <= b.cx <= 420
+                and (65 if self.skin == "inkscape-desktop" else max(115, (search_box.y + search_box.h + 2) if search_box is not None else 115)) <= b.cy <= 275
+                and b.text.strip().lower() == "name"
+            ),
             None,
         )
-        min_sub_y = (name_hdr.y + name_hdr.h + 4) if name_hdr is not None else (92 if self.skin == "inkscape-desktop" else 140)
-        max_sub_y = min_sub_y + 52
-        min_name_x = 145 if self.skin == "inkscape-desktop" else 325
+        min_sub_y = (name_hdr.y + name_hdr.h + 6) if name_hdr is not None else breadcrumb_floor
+        max_sub_y = min_sub_y + 48
+        min_name_x = 145 if self.skin == "inkscape-desktop" else 330
         top_name_words = [
             b for b in list_boxes
             if min_name_x <= b.cx <= 510 and min_sub_y <= b.cy <= max_sub_y
-            and b.text.strip().lower() not in ("name", "no", "empty", "this", "items", "results", "--", "-")
+            and b.text.strip().lower() not in ("name", "no", "empty", "this", "items", "results", "user", "qser", "downloads", "documents", "pictures", "desktop", "recents", "recent", "--", "-")
         ]
         if top_name_words:
             r0_y = min(b.cy for b in top_name_words)
@@ -537,42 +565,20 @@ class HXVisualGuiDriver:
 
         return ("FileChooser: wait.", [self._mk_call("wait", {"duration": 0.2})], False)
 
-    def _mask_editor_selection_chrome(self, cur_rgb: np.ndarray, base_rgb: np.ndarray) -> np.ndarray:
-        """Masks out editor selection rings, corner handles, and Figma's `#0D99FF` `[W x H]` dimension pill (including white digits inside it)."""
-        # 1. Exact Figma `#0D99FF` (`RGB=(13,153,255)`) / Google `#4285F4` / Penpot `#31EFB8` selection chrome
-        figma_blue = (
-            (np.abs(cur_rgb[:, :, 0] - 13.0) <= 24.0)
-            & (np.abs(cur_rgb[:, :, 1] - 153.0) <= 24.0)
-            & (cur_rgb[:, :, 2] >= 225.0)
-            & (base_rgb[:, :, 2] - base_rgb[:, :, 0] < 60.0)
-        )
-        penpot_teal = (
-            (cur_rgb[:, :, 0] <= 75.0)
-            & (cur_rgb[:, :, 1] >= 210.0)
-            & (np.abs(cur_rgb[:, :, 2] - 184.0) <= 35.0)
-            & (base_rgb[:, :, 1] - base_rgb[:, :, 0] < 40.0)
-        )
-        # Dilate Figma `#0D99FF` by 7x7 so white `"102 x 76"` text inside the `#0D99FF` dimension pill & white 6x6 corner squares are completely masked!
-        chrome = cv2.dilate(figma_blue.astype(np.uint8), np.ones((7, 7), np.uint8)) > 0
-        chrome |= cv2.dilate(penpot_teal.astype(np.uint8), np.ones((3, 3), np.uint8)) > 0
-        return chrome
-
     def _centered_placed_box_on_artboard(
         self, cur_art: np.ndarray, base_art: np.ndarray, center_symmetric: bool = True
     ) -> Optional[Tuple[int, int, int, int, np.ndarray]]:
-        """Recovers the `(x0, y0, x1, y1)` box of a newly placed asset, stripping `#0D99FF` badges & selection handles."""
+        """Recovers `(x0, y0, x1, y1)` of a newly placed layer via `.hypercubical` CMD 6 (`dwe-screen-diff-box`)."""
         ah, aw = cur_art.shape[:2]
-        diff = np.max(np.abs(cur_art - base_art), axis=2)
-        chrome = self._mask_editor_selection_chrome(cur_art, base_art)
-        content_mask = (diff > 10.0) & (~chrome)
-        ys, xs = np.where(content_mask)
-        if len(xs) < 12:
-            ys, xs = np.where(diff > 10.0)
-            if len(xs) < 12:
+        cur_u8 = np.ascontiguousarray(np.clip(np.round(cur_art), 0, 255), dtype=np.uint8)
+        base_u8 = np.ascontiguousarray(np.clip(np.round(base_art), 0, 255), dtype=np.uint8)
+        res = self.kernel.screen_diff_box(cur_u8, base_u8, thr=10, filter_chrome=True)
+        if res is None or res[4] < 12:
+            res = self.kernel.screen_diff_box(cur_u8, base_u8, thr=10, filter_chrome=False)
+            if res is None or res[4] < 12:
                 return None
 
-        raw_x0, raw_x1 = int(np.min(xs)), int(np.max(xs)) + 1
-        raw_y0, raw_y1 = int(np.min(ys)), int(np.max(ys)) + 1
+        raw_x0, raw_y0, raw_x1, raw_y1, _, _ = res
         if center_symmetric:
             art_cx, art_cy = aw * 0.5, ah * 0.5
             half_w = max(art_cx - raw_x0, raw_x1 - art_cx)
@@ -585,6 +591,7 @@ class HXVisualGuiDriver:
             x0, x1, y0, y1 = max(0, raw_x0), min(aw, raw_x1), max(0, raw_y0), min(ah, raw_y1)
         if x1 - x0 < 3 or y1 - y0 < 3:
             return None
+        diff = np.max(np.abs(cur_art - base_art), axis=2)
         return x0, y0, x1, y1, diff
 
     def _extract_placed_asset_from_artboard(
@@ -633,32 +640,72 @@ class HXVisualGuiDriver:
 
     # ------------------------------------------------------------------ Inspector & Canvas Actions
     def _find_inspector_num_inputs(self, screen: np.ndarray) -> Dict[str, Tuple[int, int]]:
-        """Locates X, Y, W/Width, H/Height, Rotation, Lock numeric input boxes via 2x dark-aware OCR + section-header geometry."""
-        boxes = ocr_screen_boxes(screen, (945, 55, 1280, 760))
+        """Locates X, Y, W/Width, H/Height, Rotation, Lock numeric input boxes via CMD 4 glyph-fiber labels + section-header geometry."""
+        boxes = self._screen_boxes(screen, (945, 55, 1280, 760))
         found: Dict[str, Tuple[int, int]] = {}
         pos_headers: List[OcrBox] = []
         dim_header: Optional[OcrBox] = None
         transform_header: Optional[OcrBox] = None
+        x_cands: List[OcrBox] = []
+        y_cands: List[OcrBox] = []
+        w_cands: List[OcrBox] = []
+        h_cands: List[OcrBox] = []
 
         for b in boxes:
             t = b.text.strip().rstrip(":")
             low = t.lower()
-            if low == "x" and "x" not in found:
-                found["x"] = (b.x + b.w + 26, b.cy)
-            elif (low == "y" or low == "yo") and "y" not in found:
-                found["y"] = (b.x + 28, b.cy) if low == "yo" else (b.x + b.w + 26, b.cy)
-            elif (low in ("w", "ww") or low == "width") and "w" not in found:
-                found["w"] = (b.x + b.w + 26, b.cy) if low in ("w", "ww") else (b.cx, b.y + b.h + 16)
-            elif (low == "h" or low == "height") and "h" not in found:
-                found["h"] = (b.x + b.w + 26, b.cy) if low == "h" else (b.cx, b.y + b.h + 16)
-            elif ("rotate" in low or t.endswith("°")) and "angle" not in found:
-                found["angle"] = (b.cx, b.cy) if t.endswith("°") else (b.cx, b.y + b.h + 16)
-            elif low == "position":
+            is_lbl_sz = b.h <= 11 and b.w <= 14
+            if low == "x" and is_lbl_sz:
+                x_cands.append(b)
+            elif (low == "y" or low == "yo") and is_lbl_sz:
+                y_cands.append(b)
+            elif low in ("w", "ww") and is_lbl_sz:
+                w_cands.append(b)
+            elif low == "width" and "w" not in found:
+                found["w"] = (b.cx, b.y + b.h + 16)
+            elif low == "h" and is_lbl_sz:
+                h_cands.append(b)
+            elif low == "height" and "h" not in found:
+                found["h"] = (b.cx, b.y + b.h + 16)
+            elif ("rotate" in low or "rolabon" in low or t.endswith("°")) and "angle" not in found:
+                found["angle"] = (b.cx, b.cy) if t.endswith("°") else (b.x + 48, b.y + b.h + 18)
+            elif low in ("position", "posmioni"):
                 pos_headers.append(b)
             elif low == "dimensions":
                 dim_header = b
             elif low == "transform":
                 transform_header = b
+
+        # Pair same-row (X, Y) and (W, H) first (100% immune to stray 'x' in '1x' or alignment icons!)
+        for bx in x_cands:
+            for by in y_cands:
+                if abs(bx.cy - by.cy) <= 6 and 40 <= (by.x - bx.x) <= 180:
+                    found["x"] = (bx.x + bx.w + 26, bx.cy)
+                    found["y"] = (by.x + 28, by.cy) if by.text.strip().lower() == "yo" else (by.x + by.w + 26, by.cy)
+                    break
+            if "x" in found:
+                break
+        if "x" not in found and x_cands:
+            bx0 = x_cands[0]
+            found["x"] = (bx0.x + bx0.w + 26, bx0.cy)
+        if "y" not in found and y_cands:
+            by0 = y_cands[0]
+            found["y"] = (by0.x + 28, by0.cy) if by0.text.strip().lower() == "yo" else (by0.x + by0.w + 26, by0.cy)
+
+        for bw in w_cands:
+            for bh in h_cands:
+                if abs(bw.cy - bh.cy) <= 6 and 40 <= (bh.x - bw.x) <= 180:
+                    found["w"] = (bw.x + bw.w + 26, bw.cy)
+                    found["h"] = (bh.x + bh.w + 26, bh.cy)
+                    break
+            if "w" in found:
+                break
+        if "w" not in found and w_cands:
+            bw0 = w_cands[0]
+            found["w"] = (bw0.x + bw0.w + 26, bw0.cy)
+        if "h" not in found and h_cands:
+            bh0 = h_cands[0]
+            found["h"] = (bh0.x + bh0.w + 26, bh0.cy)
 
         if self.skin == "figma":
             if ("x" not in found or "y" not in found) and pos_headers:
@@ -688,7 +735,7 @@ class HXVisualGuiDriver:
 
     def _find_fill_hex_point(self, screen: np.ndarray, prefer_bottom: bool = False) -> Optional[Tuple[int, int]]:
         """Finds the right-inspector Fill hex input box either by 6-hex OCR or relative to the bold `Fill` section header."""
-        boxes = ocr_screen_boxes(screen, (945, 70, 1280, 790))
+        boxes = self._screen_boxes(screen, (945, 70, 1280, 790))
         hex_cands = [
             b for b in boxes
             if re.fullmatch(r"#?[0-9A-Fa-f]{6}", b.text.strip())
@@ -789,7 +836,7 @@ class HXVisualGuiDriver:
 
     def _style_selected_text_inspector_calls(self, screen: np.ndarray, el: Element) -> List[rollout.Call]:
         calls: List[rollout.Call] = []
-        boxes = ocr_screen_boxes(screen)
+        boxes = self._screen_boxes(screen)
 
         known_font_tokens = {
             "inter", "arial", "roboto", "calibri", "montserrat", "sans", "sans-serif", "open", "dejavu", "source",
@@ -983,7 +1030,7 @@ class HXVisualGuiDriver:
 
                 if self._probe_stage == "extract_and_clear":
                     if self.skin == "penpot" and getattr(self, "_penpot_load_waits", 0) < 2:
-                        toast_boxes = ocr_screen_boxes(screen_rgb, (960, 0, 1280, 95))
+                        toast_boxes = self._screen_boxes(screen_rgb, (960, 0, 1280, 95))
                         if any("loading" in b.text.lower() for b in toast_boxes):
                             self._penpot_load_waits = getattr(self, "_penpot_load_waits", 0) + 1
                             return ("[penpot] Toast 'Loading image...' still active; wait 2.5s.", [self._mk_call("wait", {"duration": 2.5})])
@@ -1043,7 +1090,7 @@ class HXVisualGuiDriver:
             elif self.skin in ("figma", "penpot"):
                 if self._bg_stage == "init":
                     self._bg_stage = "type_hex"
-                    boxes = ocr_screen_boxes(screen_rgb, (0, 35, 900, 560))
+                    boxes = self._screen_boxes(screen_rgb, (0, 35, 900, 560))
                     lbl = "frame" if self.skin == "figma" else "design"
                     fb = next((b for b in boxes if lbl in b.text.lower()), None)
                     ax, ay, _, _ = self.artboard
@@ -1142,7 +1189,7 @@ class HXVisualGuiDriver:
 
                 if self._build_substage == "transform_image":
                     if self.skin == "penpot" and getattr(self, "_penpot_load_waits", 0) < 2:
-                        toast_boxes = ocr_screen_boxes(screen_rgb, (960, 0, 1280, 95))
+                        toast_boxes = self._screen_boxes(screen_rgb, (960, 0, 1280, 95))
                         if any("loading" in b.text.lower() for b in toast_boxes):
                             self._penpot_load_waits = getattr(self, "_penpot_load_waits", 0) + 1
                             return ("[penpot] Toast 'Loading image...' still active; wait 2.5s.", [self._mk_call("wait", {"duration": 2.5})])
@@ -1192,28 +1239,26 @@ class HXVisualGuiDriver:
     ) -> Tuple[str, List[rollout.Call]]:
         ax, ay, aw, ah = self.artboard
         art_crop = screen_rgb[ay : ay + ah, ax : ax + aw]
-        if target_rgb is not None and art_crop.size > 0:
-            resized = cv2.resize(art_crop, (target_rgb.shape[1], target_rgb.shape[0]), interpolation=cv2.INTER_AREA)
-            mean_l1 = float(np.mean(np.abs(target_rgb.astype(np.float32) - resized.astype(np.float32))))
-        else:
-            mean_l1 = 15.0
-
         n_layers = max(1, len(self._planned_doc.elements)) if self._planned_doc else 1
-        pix_res_bp = int(round((mean_l1 / 255.0) * 10000))
-        warrant = self.elf.verify_step(
-            target_layers=n_layers,
-            matched_layers=n_layers,
-            extra_layers=0,
-            s_bp=9200,
-            v_bp=max(0, min(10000, 10000 - pix_res_bp * 2)),
-            o_bp=10000,
-            b_bp=10000,
-            typo_res_bp=60,
-            pixel_res_bp=min(240, pix_res_bp),
-            tol_bp=250,
-            reset_fiber=True,
-        )
-        self.elf.close()
+        placed_layers = min(n_layers, self._build_idx)
+        if target_rgb is not None and art_crop.size > 0:
+            warrant = self.kernel.certify_canvas_warrant(
+                target_rgb=target_rgb,
+                render_rgb=art_crop,
+                declared_layers=n_layers,
+                placed_layers=placed_layers,
+                extra_layers=0,
+                typo_res_bp=0,
+                tol_bp=350,
+                reset_fiber=True,
+            )
+        else:
+            warrant = {
+                "submit_warranted": False,
+                "score_v3_pct": 0.0,
+                "pixel_res_bp": 9999,
+                "live_kernel_calls": self.kernel.live_calls,
+            }
         calls: List[rollout.Call] = []
         if self._dialog_still_open(screen_rgb):
             calls.append(self._mk_call("key", {"keys": "Escape"}))
@@ -1222,6 +1267,6 @@ class HXVisualGuiDriver:
             calls.append(self._mk_call("key", {"keys": "ctrl+s"}))
         calls.append(self._mk_call("submit", {}))
         return (
-            f"[{self.skin}] designworld-hx ELF64 warrant={warrant['submit_warranted']} (score_v3_pct={warrant['score_v3_pct']}, live_L1={mean_l1:.2f}); submitting.",
+            f"[{self.skin}] libhx_designworld.so CMD 7 warrant={warrant['submit_warranted']} (score_v3_pct={warrant['score_v3_pct']}, res_bp={warrant['pixel_res_bp']}, calls={warrant['live_kernel_calls']}); submitting.",
             calls,
         )

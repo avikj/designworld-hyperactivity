@@ -2,8 +2,8 @@
 -- Maintained-View Differential Residual, Exact Font-Glyph Fiber & Receptive GUI Statebox Engine
 -- (`Step W Word` -> C11 via `emit-c-lib`).
 --
--- Executes the actual DesignWorld-Bench algorithms inside checked `.hypercubical` code (0 postulates,
--- compiled via `lib/emit-c.hypercubical` `emit-c-lib` to `libhx_designworld.so`):
+-- Executes the DesignWorld-Bench algorithms inside checked `.hypercubical` code lowered via
+-- `lib/emit-c.hypercubical` (`emit-c-lib`) to `libhx_designworld.so`:
 --   1. `dwe-build-integral` (CMD 0) & `dwe-haar-moment-scan` (CMD 1):
 --      O(1) 2D Summed-Area Table construction and Multi-Scale 3x3 Algebraic Jet / Haar-Wavelet Spatial Proposal
 --      Scanner over `|T - q(d)|` (replaces OpenCV `SIFT` keypoint heuristics).

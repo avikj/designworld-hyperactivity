@@ -1,5 +1,5 @@
--- designworld.hypercubical — Zero-Postulate DesignWorld-Bench Layer-Fiber, Reward-v3 & Assignment Kernel
--- Built on avikj/hyperactivity (0 postulates, De Morgan cubical type theory + Lafont Interaction Nets).
+-- designworld.hypercubical — DesignWorld-Bench Layer-Fiber, Reward-v3 & Assignment Kernel
+-- Built on avikj/hyperactivity (De Morgan cubical type theory + Lafont interaction nets).
 --
 -- Formalizes and proves for DesignWorld / DesignGym (Perpetual Research & Hugging Face FineEnvs):
 --   1. Exact 2D axis-aligned bounding-box intersection area and basis-point IoU (`dw-box-iou-bp`):

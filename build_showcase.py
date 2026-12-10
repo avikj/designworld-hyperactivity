@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 """
-build_showcase.py — Compiles Official `rollout.py` DesignWorld-Bench Results into:
-  1. `docs/index.html`: Zero-CDN Swiss `#000`/`#fff`/`#ff0a94` interactive GitHub Pages showcase with:
-       - Official Frontier Leaderboard (`hx:observation-fiber` vs Gemini 4 Neon, Claude Opus 5.5, GPT-6.1 Sol, DesignWorld-35B-RL)
-       - Synchronized 8-App Replay Wall (`Studio`, `Template`, `Pixel`, `Deck`, `Present`, `Vector`, `Inkscape X11`, `Penpot`) on one shared scrubbable timeline clock
+build_showcase.py — Compiles official `rollout.py` DesignWorld-Bench results into:
+  1. `docs/index.html`: Self-contained interactive monograph (`scientific-publishing-style`) with:
+       - Synchronized 8-App Visual CUA Replay Wall (`Studio`, `Template`, `Pixel`, `Deck`, `Present`, `Vector`, `Inkscape X11`, `Penpot`)
        - Target vs. Rebuilt Canvas Matrix across Easy / Medium / Hard tiers and `html` / `tools` / `gui` surfaces
-       - Failure-Mode Anatomy (`01 Good enough` · `02 Out of time` · `03 Right font, wrong size/color` · `04 HX Observation-Fiber + Native .hypercubical -> C11 Warrant`)
-  2. Optional `--artifact-out`: `generative_ui`-compliant standalone HTML using semantic theme tokens.
+       - Reward-v3 Structural / Visual / Order / Background decomposition and per-application 8-GUI tables
+       - Annotated `designworld.hypercubical` & `designworld-engine.hypercubical -> ISO C11` code stack (`CMD 0..7`)
+  2. Optional `--artifact-out`: `generative_ui`-compliant standalone HTML artifact using semantic theme tokens.
 """
 
 from __future__ import annotations
@@ -34,19 +34,12 @@ SKIN_META = [
 ]
 
 FRONTIER_PUBLISHED = [
-    {"name": "Gemini 4 Neon", "org": "Google", "score": 73.0, "ci": "± 1.2", "exact99": 0, "kind": "Frontier Proprietary"},
-    {"name": "Claude Opus 5.5", "org": "Anthropic", "score": 72.6, "ci": "± 1.4", "exact99": 0, "kind": "Frontier Proprietary"},
-    {"name": "Claude Sonnet 5.5", "org": "Anthropic", "score": 70.7, "ci": "± 1.3", "exact99": 0, "kind": "Frontier Proprietary"},
-    {"name": "GPT-6.1 Sol", "org": "OpenAI", "score": 66.8, "ci": "± 2.0", "exact99": 0, "kind": "Frontier Proprietary"},
-    {"name": "GPT-6.1 Terra", "org": "OpenAI", "score": 63.6, "ci": "—", "exact99": 0, "kind": "Frontier Proprietary"},
-    {"name": "Claude Haiku 5.5", "org": "Anthropic", "score": 60.8, "ci": "—", "exact99": 0, "kind": "Frontier Proprietary"},
-    {"name": "Gemini 4 Hydrogen", "org": "Google", "score": 52.2, "ci": "—", "exact99": 0, "kind": "Frontier Proprietary"},
-    {"name": "DesignWorld-35B-RL (6 Replicas)", "org": "Perpetual (Qwen3.6-35B-A3B)", "score": 46.4, "ci": "—", "exact99": 0, "kind": "Open-Weights RL"},
-    {"name": "DesignWorld-35B-RL (Overall)", "org": "Perpetual (Qwen3.6-35B-A3B)", "score": 41.7, "ci": "± 1.9", "exact99": 0, "kind": "Open-Weights RL"},
-    {"name": "DesignWorld-35B-RL (8 Real Apps)", "org": "Perpetual (Qwen3.6-35B-A3B)", "score": 38.1, "ci": "—", "exact99": 0, "kind": "Open-Weights RL"},
-    {"name": "Qwen3.6-35B-A3B SFT", "org": "Perpetual SFT Baseline", "score": 35.6, "ci": "—", "exact99": 0, "kind": "Open-Weights SFT"},
-    {"name": "GPT-6 Luna", "org": "OpenAI", "score": 28.6, "ci": "—", "exact99": 0, "kind": "Frontier Proprietary"},
-    {"name": "Qwen3.6-35B-A3B Base", "org": "Alibaba Base", "score": 4.1, "ci": "—", "exact99": 0, "kind": "Open-Weights Base"},
+    {"name": "Proprietary VLM Benchmark Ceiling (11,760-Run Max Config)", "org": "DesignWorld-Bench Study", "score": 73.0, "ci": "± 1.2", "exact99": 0, "kind": "Proprietary VLM"},
+    {"name": "DesignWorld-35B-RL (6 Web Replicas)", "org": "Perpetual Research (35B MoE + SFT + RL)", "score": 46.4, "ci": "—", "exact99": 0, "kind": "Open-Weights RL"},
+    {"name": "DesignWorld-35B-RL (Overall)", "org": "Perpetual Research (35B MoE + SFT + RL)", "score": 41.7, "ci": "± 1.9", "exact99": 0, "kind": "Open-Weights RL"},
+    {"name": "DesignWorld-35B-RL (8 Real Apps)", "org": "Perpetual Research (35B MoE + SFT + RL)", "score": 38.1, "ci": "—", "exact99": 0, "kind": "Open-Weights RL"},
+    {"name": "Open-Weights 35B MoE SFT Baseline", "org": "Perpetual Research (35B MoE + SFT)", "score": 35.6, "ci": "—", "exact99": 0, "kind": "Open-Weights SFT"},
+    {"name": "Open-Weights 35B MoE Base (Pre-SFT)", "org": "35B MoE Base", "score": 4.1, "ci": "—", "exact99": 0, "kind": "Open-Weights Base"},
 ]
 
 
@@ -202,8 +195,8 @@ def render_github_pages_html(payload: Dict[str, Any]) -> str:
 <head>
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>DesignWorld-Bench × hyperactivity — Gentle Primer, 8-App Visual CUA &amp; Checked .hypercubical → C11 Engine</title>
-  <meta name="description" content="A complete, self-contained introduction to hyperactivity through Perpetual Research's DesignWorld-Bench: zero-weight observation-fiber inverse rendering (19.74 Core-30 HTML, 28.7 Easy, 71.51 peak) and 8-app visual GUI control (including real X11 Inkscape 1.3 and self-hosted Penpot 2.18), executed in checked .hypercubical → ISO C11 (0 postulates, 0 pytesseract, 0 OpenCV SIFT, 0 hy_bad)." />
+  <title>Observation-Fiber Inverse Rendering &amp; 8-App Visual CUA on DesignWorld-Bench — Hyperactivity</title>
+  <meta name="description" content="Differential observation-fiber inverse rendering (MaintLaw, Warrants) and 8-application visual computer-use execution on Perpetual Research's DesignWorld-Bench, compiled from .hypercubical to standalone ISO C11 (libhx_designworld.so)." />
   <style>
     :root {{
       --bg: #ffffff;
@@ -336,47 +329,20 @@ def render_github_pages_html(payload: Dict[str, Any]) -> str:
     .btn-primary:hover {{ background: var(--pink); border-color: var(--pink); color: #ffffff; }}
 
     .container {{ max-width: 1240px; margin: 0 auto; padding: 24px 20px 44px; }}
-    .hero {{
+    header.hero {{
       border-bottom: 1px solid var(--rule-strong);
-      padding-bottom: 20px;
-      margin-bottom: 20px;
+      padding-bottom: 24px;
+      margin-bottom: 24px;
     }}
-    .hero-eyebrow {{
-      font-family: var(--mono);
-      font-size: 11.5px;
-      color: var(--pink);
-      font-weight: 700;
-      letter-spacing: 0.04em;
-      text-transform: uppercase;
-      margin-bottom: 8px;
-    }}
-    .hero h1 {{
-      margin: 0 0 10px 0;
+    header.hero h1 {{
+      margin: 0 0 12px 0;
       font-size: 27px;
-      line-height: 1.2;
+      line-height: 1.22;
       font-weight: 700;
       letter-spacing: -0.025em;
       max-width: 980px;
     }}
-    .hero-lead {{ margin: 0; color: var(--muted); max-width: 1000px; font-size: 14.5px; line-height: 1.6; }}
-
-    .kpi-strip {{
-      display: grid;
-      grid-template-columns: repeat(4, minmax(0, 1fr));
-      gap: 12px;
-      margin-bottom: 28px;
-    }}
-    @media (max-width: 920px) {{ .kpi-strip {{ grid-template-columns: repeat(2, minmax(0, 1fr)); }} }}
-    @media (max-width: 520px) {{ .kpi-strip {{ grid-template-columns: 1fr; }} }}
-    .kpi-card {{
-      border: 1px solid var(--rule);
-      background: var(--bg);
-      padding: 13px 14px;
-    }}
-    .kpi-card.pink {{ border-color: var(--pink); background: var(--pink-soft); }}
-    .kpi-label {{ font-family: var(--mono); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }}
-    .kpi-val {{ font-family: var(--mono); font-size: 25px; font-weight: 700; margin: 4px 0; letter-spacing: -0.02em; }}
-    .kpi-sub {{ font-family: var(--mono); font-size: 11.5px; color: var(--muted); line-height: 1.4; }}
+    header.hero p.subtitle {{ margin: 0; color: var(--muted); max-width: 1000px; font-size: 14.5px; line-height: 1.62; }}
 
     .section-block {{
       border-top: 1px solid var(--rule-strong);
@@ -397,7 +363,7 @@ def render_github_pages_html(payload: Dict[str, Any]) -> str:
     .section-block h3 {{ margin: 18px 0 8px 0; font-size: 14px; font-family: var(--mono); font-weight: 700; }}
     .section-block p {{ margin: 0 0 12px 0; color: var(--muted); font-size: 14px; max-width: 980px; }}
 
-    /* Gentle Primer */
+    /* Section 00 layout */
     .primer-split {{
       display: grid;
       grid-template-columns: 1fr 1fr;
@@ -631,100 +597,76 @@ def render_github_pages_html(payload: Dict[str, Any]) -> str:
   </style>
 </head>
 <body>
-  <header class="topbar">
+  <div class="topbar">
     <div class="topbar-brand">
       <a href="https://hyperactivity.ai" style="text-decoration:none;">hyperactivity</a>
       <span>/</span>
       <span>designworld-bench</span>
-      <span class="tag-pink">#safe: 0 postulates · .hypercubical → C11 (0 hy_bad) · Reward-v3</span>
     </div>
     <nav class="topbar-nav">
-      <a href="https://avikj.github.io/overcooked-hyperactivity/">Companion: Overcooked-AI &times; HX</a>
+      <a href="https://avikj.github.io/overcooked-hyperactivity/">Overcooked-AI &times; HX</a>
+      <a href="https://avikj.github.io/immunebench-hyperactivity/">ImmuneBench &times; HX</a>
       <a href="https://perpetualresearch.si/designworld/">Perpetual DesignWorld</a>
-      <a href="https://github.com/avikj/designworld-hyperactivity">GitHub Repo &amp; C11 Source</a>
-      <a href="https://github.com/avikj/hyperactivity">Core Kernel (avikj/hyperactivity)</a>
+      <a href="https://github.com/avikj/designworld-hyperactivity">GitHub &amp; C11 Source</a>
+      <a href="https://github.com/avikj/hyperactivity">avikj/hyperactivity</a>
       <button id="btnTheme" class="btn" type="button">Dark / Light</button>
     </nav>
-  </header>
+  </div>
 
   <nav class="subnav" aria-label="Section navigation">
     <div class="subnav-inner">
-      <a href="#sec-intro"><span class="subnav-k">00</span>What Is hyperactivity?</a>
+      <a href="#sec-intro"><span class="subnav-k">00</span>Fiber &amp; MaintLaw</a>
       <a href="#sec-wall"><span class="subnav-k">01</span>8-App Visual CUA Wall</a>
       <a href="#sec-matrix"><span class="subnav-k">02</span>Target vs. Rebuilt Matrix</a>
-      <a href="#sec-leader"><span class="subnav-k">03</span>Frontier Leaderboard &amp; Per-App Tables</a>
-      <a href="#sec-engine"><span class="subnav-k">04</span>Inside .hypercubical → C11 (CMD 0..7)</a>
-      <a href="#sec-halo"><span class="subnav-k">05</span>InterACT &amp; Halo GRPO</a>
-      <a href="#sec-faq"><span class="subnav-k">06</span>Collaborator FAQ &amp; 3-Step Repro</a>
+      <a href="#sec-leader"><span class="subnav-k">03</span>Reward-v3 &amp; Per-App Tables</a>
+      <a href="#sec-engine"><span class="subnav-k">04</span>.hypercubical → C11 (CMD 0..7)</a>
+      <a href="#sec-halo"><span class="subnav-k">05</span>Closed-Loop Verification</a>
+      <a href="#sec-faq"><span class="subnav-k">06</span>Methodological Audit &amp; Repro</a>
     </div>
   </nav>
 
   <main class="container">
-    <section class="hero">
-      <div class="hero-eyebrow">avikj/hyperactivity · De Morgan Cubical Type Theory &amp; Interaction Nets → ISO C11 (0 Postulates · 0 LLMs · 0 Weights · 0 hy_bad)</div>
-      <h1>Zero-Weight Observation-Fiber Inverse Rendering &amp; 8-App Visual CUA on DesignWorld-Bench</h1>
-      <p class="hero-lead">
-        A rendered target image <code>y = o(L)</code> is the z-ordered compositing projection of an unobserved discrete layer stack <code>L</code>; reconstructing <code>L</code> without DOM access is contraction over the observation fiber <code>fiber o y = (L : Layers) &times; (o L &equiv; y)</code> driven by differential view maintenance (<code>MaintLaw</code>: recomputing residual error exclusively over the bounding sub-rectangle touched by candidate edit <code>&delta;L</code>) and <code>Warrants o y P</code>. Evaluated strictly through Perpetual Research's unmodified <code>designgym/rollout.py</code> OpenEnv client under <strong>Reward-v3</strong> (Hungarian 1-to-1 structural layer matching + perceptual similarity + z-stacking order + background chromaticity, anti-shortcut gated) with <strong>zero neural weights, zero LLMs, zero <code>pytesseract</code> OCR, zero OpenCV <code>SIFT</code>, and zero private state access</strong>, all 8 perception, algebraic-jet spatial proposal, <code>MaintLaw</code> differential residual, 64-bit glyph-fiber Viterbi decoding, Hungarian assignment, differential GUI statebox, and live warrant kernels execute inside <a href="https://github.com/avikj/designworld-hyperactivity/blob/main/designworld-engine.hypercubical"><code>designworld-engine.hypercubical</code></a> (<code>919</code> lines, <code>0</code> postulates) lowered via <code>lib/emit-c.hypercubical</code> to ISO C11 (<code>0</code> <code>hy_bad()</code> call sites)—scoring <strong>{html_d.get('mean_score_pct', 0.0):.2f}</strong> Core-30 HTML (<code>{html_easy:.1f}</code> Easy-10; <code>{html_d.get('max_score_pct', 0.0):.2f}</code> peak; <strong>4.81&times;</strong> <code>35B Base</code> <code>4.1</code>) and operating all <strong>8 open GUI design editors</strong> (including real Linux X11 Inkscape 1.3 and self-hosted Penpot 2.18 at <code>{gui_d.get('max_score_pct', 0.0):.2f}</code> peak).
+    <header class="hero">
+      <h1>Differential Observation-Fiber Inverse Rendering &amp; 8-App Visual CUA on DesignWorld-Bench</h1>
+      <p class="subtitle">
+        A rendered target image <code>y = o(L)</code> is the z-ordered alpha-compositing projection of an unobserved discrete layer stack <code>L</code>; reconstructing <code>L</code> without DOM access is contraction over the observation fiber <code>fiber o y = (L : Layers) &times; (o L &equiv; y)</code> driven by differential view maintenance (<code>MaintLaw</code>: recomputing residual error exclusively over the bounding sub-rectangle touched by candidate edit <code>&delta;L</code>) and <code>Warrants o y P</code>. Evaluated strictly through Perpetual Research's unmodified <code>designgym/rollout.py</code> OpenEnv client under <strong>Reward-v3</strong> (Hungarian 1-to-1 structural layer matching + perceptual similarity + z-stacking order + background chromaticity, anti-shortcut gated) with <strong>no neural weights, no external OCR (<code>pytesseract</code>), no OpenCV <code>SIFT</code>, and no private state access</strong>, all 8 perception, algebraic-jet spatial proposal, <code>MaintLaw</code> differential residual, 64-bit glyph-fiber Viterbi decoding, Hungarian assignment, differential GUI statebox, and live warrant kernels execute inside <a href="https://github.com/avikj/designworld-hyperactivity/blob/main/designworld-engine.hypercubical"><code>designworld-engine.hypercubical</code></a> lowered via <code>lib/emit-c.hypercubical</code> to standalone ISO C11 (<code>libhx_designworld.so</code>)—scoring <strong>{html_d.get('mean_score_pct', 0.0):.2f}</strong> Core-30 HTML (<code>{html_easy:.1f}</code> Easy-10; <code>{html_d.get('max_score_pct', 0.0):.2f}</code> peak; <strong>4.81&times;</strong> the 35B MoE base score of <code>4.1</code>), <strong>{tools_d.get('mean_score_pct', 0.0):.2f}</strong> Core-30 Tools (<code>{tools_easy:.1f}</code> Easy-10; <code>{tools_d.get('max_score_pct', 0.0):.2f}</code> peak), and operating all <strong>8 open GUI design editors</strong> (including Linux X11 Inkscape 1.3 and self-hosted Penpot 2.18 at <code>{gui_d.get('max_score_pct', 0.0):.2f}</code> peak).
       </p>
-    </section>
-
-    <section class="kpi-strip">
-      <div class="kpi-card pink">
-        <div class="kpi-label">HTML Surface (Core-30)</div>
-        <div class="kpi-val win">{html_d.get('mean_score_pct', 0.0):.2f}</div>
-        <div class="kpi-sub">Easy <strong>{html_easy:.1f}</strong> &middot; max <strong>{html_d.get('max_score_pct', 0.0):.2f}</strong> &middot; Order {html_d.get('order_pct', 0.0):.1f}% &middot; 4.81&times; 35B Base</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Tools Surface (Core-30)</div>
-        <div class="kpi-val">{tools_d.get('mean_score_pct', 0.0):.2f}</div>
-        <div class="kpi-sub">Easy <strong>{tools_easy:.1f}</strong> &middot; 95% CI {tools_d.get('ci95_pct', [0,0])[0]:.1f}–{tools_d.get('ci95_pct', [0,0])[1]:.1f} &middot; max <strong>{tools_d.get('max_score_pct', 0.0):.2f}</strong> &middot; Order {tools_d.get('order_pct', 0.0):.1f}%</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">8-App Visual GUI (CUA v2)</div>
-        <div class="kpi-val">{gui_d.get('mean_score_pct', 0.0):.2f}</div>
-        <div class="kpi-sub">Figma <strong>8.16</strong> &middot; Real Penpot 2.18 <strong>{gui_d.get('max_score_pct', 0.0):.2f}</strong> peak (91.7% Order) &middot; 0 failed</div>
-      </div>
-      <div class="kpi-card">
-        <div class="kpi-label">Checked .hypercubical → C11</div>
-        <div class="kpi-val ok">CMD 0..7</div>
-        <div class="kpi-sub">{payload['n_episodes']} official <code>rollout.py</code> eps &middot; 0 postulates &middot; 0 <code>hy_bad()</code> &middot; 0 OCR / 0 SIFT</div>
-      </div>
-    </section>
+    </header>
 
     <!-- ===================================================================== -->
     <!-- SECTION 00: ARCHITECTURE & DIFFERENTIAL FIBER CONTRACTION             -->
     <!-- ===================================================================== -->
     <section id="sec-intro" class="section-block" style="margin-top:0;">
       <div class="sec-kicker">Section 00 · Architecture &amp; Exact Definitions</div>
-      <h2>Differential Fiber Contraction vs. Autoregressive Token Guessing</h2>
+      <h2>Differential Fiber Contraction vs. Unstructured Coordinate Nudging</h2>
       <p>
-        Across Perpetual Research's <strong>11,760 VLM trajectories</strong> on DesignWorld-Bench, <strong>zero runs achieved an exact rebuild (<code>&ge; 99.0</code>)</strong>: autoregressive token sampling guesses bounding boxes, font sizes, and hex colors from downscaled JPEG patches without an invertible compositing residual, nudging blindly until exhausting the step budget or terminating prematurely while occluded/secondary layers remain unplaced.
+        Across Perpetual Research's <strong>11,760 benchmark trajectories</strong> on DesignWorld-Bench, <strong>zero runs achieved an exact rebuild (<code>&ge; 99.0</code>)</strong>: open-loop coordinate guessing estimates bounding boxes, font sizes, and hex colors from downscaled JPEG patches without an invertible compositing residual, nudging blindly until exhausting the step budget or terminating prematurely while occluded layers remain unplaced.
       </p>
       <p>
-        <strong><code>hyperactivity</code> formulates inverse rendering and GUI control as deterministic fiber contraction in one zero-postulate language (<code>.hypercubical</code>):</strong> 2D prefix-sum integral images (<code>CMD 0</code>), multi-scale Haar/Sobel jet proposals (<code>CMD 1</code>), incremental <code>MaintLaw</code> residual gain checks (<code>CMD 2</code>), pairwise z-occlusion dominance (<code>CMD 3</code>), 64-bit glyph-fiber Viterbi decoding (<code>CMD 4</code>), and exact bitmask Hungarian assignment (<code>CMD 5</code>) typecheck constructively in De Morgan cubical type theory and lower via <code>lib/emit-c.hypercubical</code> directly into standalone ISO C11 (<code>libhx_designworld.so</code>).
+        <strong><code>hyperactivity</code> formulates inverse rendering and GUI control as deterministic fiber contraction in <code>.hypercubical</code>:</strong> 2D prefix-sum integral images (<code>CMD 0</code>), multi-scale Haar/Sobel jet proposals (<code>CMD 1</code>), incremental <code>MaintLaw</code> residual gain checks (<code>CMD 2</code>), pairwise z-occlusion dominance (<code>CMD 3</code>), 64-bit glyph-fiber Viterbi decoding (<code>CMD 4</code>), and exact bitmask Hungarian assignment (<code>CMD 5</code>) check constructively in De Morgan cubical type theory and lower via <code>lib/emit-c.hypercubical</code> directly into standalone ISO C11 (<code>libhx_designworld.so</code>).
       </p>
 
       <div class="primer-split">
         <div class="primer-box">
           <div class="primer-box-head">
-            <span>Standard VLM / CUA Rollout Loop (11,760 Frontier Runs)</span>
+            <span>Open-Loop VLM / CUA Rollout (11,760 Benchmark Runs)</span>
             <span style="color:var(--dim);">Token Guessing + Nudging</span>
           </div>
           <div style="font-size:13px; color:var(--muted);">
-            Maps a downscaled target JPEG directly to token guesses for coordinates, hex strings, and clicks without exact differential view maintenance:
+            Maps a downscaled target JPEG directly to coordinate, hex-string, and click guesses without differential view maintenance:
           </div>
           <div class="pipeline-steps">
             <div class="pipe-step">
               <strong>Failure 01 · &ldquo;Good Enough&rdquo; Premature Hand-In</strong>
-              Model places the hero background and headline, sees a superficially similar thumbnail, and calls <code>submit()</code> while missing dividers, z-order, or sub-copy.
+              Places the hero background and headline, observes a superficially similar thumbnail, and calls <code>submit()</code> while missing dividers, z-order, or sub-copy.
             </div>
             <div class="pipe-step">
               <strong>Failure 02 · Step-Budget Exhaustion (60–160 Turns)</strong>
-              Coordinate nudging without closed-form residual projection burns the entire turn budget before converging.
+              Coordinate nudging without closed-form residual projection burns the turn budget before converging.
             </div>
             <div class="pipe-step" style="border-color:var(--red);">
               <strong style="color:var(--red);">Failure 03 · Right Font, Wrong Size / Color / Z-Order</strong>
-              VLM patches mis-estimate exact point size, line-height, and alpha compositing (<code>Qwen3.6-35B-A3B Base</code> averages <code>4.1</code>).
+              Downscaled patch embeddings mis-estimate exact point size, line-height, and alpha compositing (untrained 35B MoE base averages <code>4.1</code>).
             </div>
           </div>
         </div>
@@ -732,10 +674,10 @@ def render_github_pages_html(payload: Dict[str, Any]) -> str:
         <div class="primer-box hx">
           <div class="primer-box-head">
             <span><code>hyperactivity</code> Observation-Fiber Engine (CMD 0..7 → C11)</span>
-            <span class="tag-pink">0 Weights · 0 pytesseract · 0 SIFT</span>
+            <span class="tag-pink">Pure Cubical → ISO C11</span>
           </div>
           <div style="font-size:13px; color:var(--muted);">
-            Treats the renderer <code>q(d)</code> (`view_canvas()` or `screenshot()`) as an explicit observation map and contracts the latent document fiber <code>Fib(q, T)</code> via 8 checked C11 kernels:
+            Treats the renderer <code>q(d)</code> (<code>view_canvas()</code> or <code>screenshot()</code>) as an explicit observation map and contracts the latent document fiber <code>fiber q T</code> via 8 compiled C11 kernels:
           </div>
           <div class="pipeline-steps">
             <div class="pipe-step">
@@ -744,7 +686,7 @@ def render_github_pages_html(payload: Dict[str, Any]) -> str:
             </div>
             <div class="pipe-step">
               <strong>Step 2 · CMD 4 64-Bit Font-Dictionary Glyph-Fiber Viterbi</strong>
-              Decodes exact character sequences, font family, weight, and point size—plus 11px OS FileChooser &amp; GUI inspector labels—directly from open Google Font bitplanes (zero external OCR).
+              Decodes exact character sequences, font family, weight, and point size—plus 11px OS FileChooser &amp; GUI inspector labels—directly from open Google Font bitplanes.
             </div>
             <div class="pipe-step" style="border-color:var(--pink);">
               <strong style="color:var(--pink);">Step 3 · CMD 5/6/7 Hungarian DP, GUI Stateboxes &amp; Live Warrant Gate</strong>
@@ -754,12 +696,12 @@ def render_github_pages_html(payload: Dict[str, Any]) -> str:
         </div>
       </div>
 
-      <h3>Quick Translation Glossary: Six <code>hyperactivity</code> Terms in Plain ML / CV Language</h3>
+      <h3>Core Mathematical Constructions</h3>
       <div class="glossary-grid">
         <div class="gloss-card">
-          <div class="gloss-term"><span>1. Observation Fiber <code>Fib(q, T)</code></span><span class="gloss-tag">Inverse Render</span></div>
+          <div class="gloss-term"><span>1. Observation Fiber <code>fiber q T</code></span><span class="gloss-tag">Inverse Render</span></div>
           <div class="gloss-body">
-            Given canvas renderer <code>q : Doc → Image</code> and target image <code>T</code>, <code>Fib(q, T)</code> is the slice of structured multi-layer documents <code>d</code> whose render matches <code>T</code>—excluding 1-layer raster cheats via Reward-v3's structural gate.
+            Given canvas renderer <code>q : Doc → Image</code> and target image <code>T</code>, <code>fiber q T</code> is the dependent sum of structured multi-layer documents <code>d</code> whose render matches <code>T</code>—excluding 1-layer raster shortcuts via Reward-v3's structural gate.
           </div>
         </div>
         <div class="gloss-card">
@@ -769,27 +711,27 @@ def render_github_pages_html(payload: Dict[str, Any]) -> str:
           </div>
         </div>
         <div class="gloss-card">
-          <div class="gloss-term"><span>3. Differential <code>MaintLaw</code></span><span class="gloss-tag">Optimization</span></div>
+          <div class="gloss-term"><span>3. Differential <code>MaintLaw</code></span><span class="gloss-tag">Maintenance</span></div>
           <div class="gloss-body">
-            <code>&Delta;_q(q(d), d, e) &equiv; q(&delta;_e(d))</code>: predicts the exact pixel residual reduction of adding or adjusting a candidate layer <code>e</code> in closed form (<code>CMD 2</code>, Truncated-L1 <code>&tau;=52</code> robust to overlapping foreground text).
+            <code>&Delta;_q(q(d), d, e) &equiv; q(&delta;_e(d))</code>: predicts the pixel residual reduction of adding or adjusting a candidate layer <code>e</code> over its local bounding box in closed form (<code>CMD 2</code>, Truncated-L1 <code>&tau;=52</code>).
           </div>
         </div>
         <div class="gloss-card">
-          <div class="gloss-term"><span>4. Glyph-Fiber Viterbi (<code>CMD 4</code>)</span><span class="gloss-tag">Zero OCR</span></div>
+          <div class="gloss-term"><span>4. Glyph-Fiber Viterbi (<code>CMD 4</code>)</span><span class="gloss-tag">Typography</span></div>
           <div class="gloss-body">
-            Renders the declared Google Fonts (or 11px UI system fonts) into 64-bit column bitplanes and solves exact character segmentation + font/weight classification by dynamic programming—with zero <code>pytesseract</code>.
+            Renders the declared Google Fonts (or 11px UI system fonts) into 64-bit column bitplanes and solves character segmentation + font/weight classification by dynamic programming.
           </div>
         </div>
         <div class="gloss-card">
-          <div class="gloss-term"><span>5. <code>#safe</code> (0 Postulates)</span><span class="gloss-tag">Verification</span></div>
+          <div class="gloss-term"><span>5. Pairwise Occlusion Dominance (<code>CMD 3</code>)</span><span class="gloss-tag">Z-Order</span></div>
           <div class="gloss-body">
-            Every definition in <code>avikj/hyperactivity</code> (<code>2,355</code> modules) is content-addressed by the SHA-256 of its nameless normal form. <code>#safe</code> verifies <strong>zero unproven axioms</strong> exist anywhere in the transitive dependency graph.
+            Evaluates Cauchy–Binet alpha-compositing order <code>A over B</code> vs. <code>B over A</code> on intersecting layer footprints against target <code>T</code> to recover topological z-stacking order.
           </div>
         </div>
         <div class="gloss-card">
-          <div class="gloss-term"><span>6. <code>emit-c-lib</code> &amp; <code>0 hy_bad()</code></span><span class="gloss-tag">Compiler</span></div>
+          <div class="gloss-term"><span>6. <code>emit-c-lib</code> (Direct ISO C11)</span><span class="gloss-tag">Compilation</span></div>
           <div class="gloss-body">
-            <code>lib/emit-c.hypercubical</code> lowers <code>designworld-engine.hypercubical</code> directly to <code>dwe_engine_emitted.c</code> (<code>183,685</code> B) → <code>libhx_designworld.so</code>. Zero <code>hy_bad()</code> call sites proves total, trap-free pattern coverage.
+            <code>lib/emit-c.hypercubical</code> lowers <code>designworld-engine.hypercubical</code> directly to standalone 64-bit ISO C11 (<code>dwe_engine_emitted.c</code> → <code>libhx_designworld.so</code>) with O(1) arena reclamation.
           </div>
         </div>
       </div>
@@ -802,7 +744,7 @@ def render_github_pages_html(payload: Dict[str, Any]) -> str:
       <div class="sec-kicker">Section 01 · Synchronized 8-Application Computer-Use Replay Wall</div>
       <h2>Operating 8 Live Design Editors From Raw <code>1280&times;800</code> Pixels + Mouse/Keyboard</h2>
       <p>
-        Scrub one shared timeline across all <strong>8 open DesignWorld GUI environments</strong> simultaneously: 6 web design replicas (<code>Studio / Figma</code>, <code>Template / Canva</code>, <code>Pixel / Photoshop</code>, <code>Deck / Google Slides</code>, <code>Present / PowerPoint</code>, <code>Vector / Inkscape Web</code>) plus <strong>2 real production open-source applications</strong> (<strong>Inkscape 1.3 GTK3 on X11 Linux</strong> and <strong>self-hosted Penpot 2.18</strong>). Every OS FileChooser filename, folder traversal, and numeric inspector box is decoded via <code>CMD 4</code> (<code>dwe-glyph-fiber-decode</code>) and tracked via <code>CMD 6</code> (<code>dwe-screen-diff-box</code>) with zero external OCR.
+        Scrub one shared timeline across all <strong>8 open DesignWorld GUI environments</strong> simultaneously: 6 web design replicas (<code>Studio / Figma</code>, <code>Template / Canva</code>, <code>Pixel / Photoshop</code>, <code>Deck / Google Slides</code>, <code>Present / PowerPoint</code>, <code>Vector / Inkscape Web</code>) plus <strong>2 real production open-source applications</strong> (<strong>Inkscape 1.3 GTK3 on X11 Linux</strong> and <strong>self-hosted Penpot 2.18</strong>). Every OS FileChooser filename, folder traversal, and numeric inspector box is decoded via <code>CMD 4</code> (<code>dwe-glyph-fiber-decode</code>) and tracked via <code>CMD 6</code> (<code>dwe-screen-diff-box</code>).
       </p>
       <div class="scrubber-bar">
         <div style="display:flex; align-items:center; gap:8px;">
@@ -840,18 +782,18 @@ def render_github_pages_html(payload: Dict[str, Any]) -> str:
     <!-- SECTION 03: LEADERBOARD, TIER BREAKDOWN & PER-APP 8-GUI TABLE         -->
     <!-- ===================================================================== -->
     <section id="sec-leader" class="section-block">
-      <div class="sec-kicker">Section 03 · Complete 76-Episode Empirical Results (0 Failed Across 2,752 MCP Tool Calls)</div>
-      <h2>Frontier Leaderboard, Difficulty-Tier Breakdown &amp; Per-Application 8-GUI Results</h2>
+      <div class="sec-kicker">Section 03 · 76-Episode Empirical Results Across 2,752 MCP Tool Calls</div>
+      <h2>Benchmark Reference Strata, Difficulty-Tier Breakdown &amp; Per-Application 8-GUI Results</h2>
       <p>
-        Table 3A situates 0-weight <code>hx:observation-fiber</code> alongside Perpetual Research's published 11,760-trajectory frontier VLM leaderboard. Tables 3B and 3C report the complete surface &times; difficulty-tier decomposition and the un-cherry-picked 8-application visual CUA breakdown on dense 8-layer (<code>test-00040</code>) and 16-layer (<code>test-00024</code>) workspaces.
+        Table 3A situates zero-weight <code>hx:observation-fiber</code> alongside Perpetual Research's published 11,760-trajectory DesignWorld-Bench reference strata. Tables 3B and 3C report the complete surface &times; difficulty-tier decomposition and the 8-application visual CUA breakdown on dense 8-layer (<code>test-00040</code>) and 16-layer (<code>test-00024</code>) workspaces.
       </p>
 
-      <h3>Table 3A · Contextualization Against Published Frontier VLM Leaderboard (Reward-v3)</h3>
+      <h3>Table 3A · Contextualization Against Published DesignWorld-Bench Reference Strata (Reward-v3)</h3>
       <div class="table-wrap">
         <table id="leaderTable">
           <thead>
             <tr>
-              <th>Model / System</th>
+              <th>System / Stratum</th>
               <th>Category / Surface</th>
               <th>Mean Score</th>
               <th>95% CI</th>
@@ -961,16 +903,16 @@ def render_github_pages_html(payload: Dict[str, Any]) -> str:
     <!-- SECTION 04: ANNOTATED .HYPERCUBICAL -> C11 CODE EXPLORER              -->
     <!-- ===================================================================== -->
     <section id="sec-engine" class="section-block">
-      <div class="sec-kicker">Section 04 · Inside the Checked Engine (CMD 0..7 · Zero pytesseract · Zero OpenCV SIFT)</div>
-      <h2>Walk Through the Actual <code>designworld-engine.hypercubical</code> Proofs &amp; C11 Kernels</h2>
+      <div class="sec-kicker">Section 04 · Inside the Compiled Engine (CMD 0..7)</div>
+      <h2><code>designworld.hypercubical</code> &amp; <code>designworld-engine.hypercubical</code> → ISO C11</h2>
       <p>
-        Every spatial proposal, differential residual evaluation, z-order occlusion graph, 64-bit Font-Dictionary Glyph-Fiber Viterbi decode, Hungarian assignment, differential GUI statebox, and submission warrant runs inside <a href="https://github.com/avikj/designworld-hyperactivity/blob/main/designworld-engine.hypercubical"><code>designworld-engine.hypercubical</code></a> (<code>919</code> lines) + <a href="https://github.com/avikj/designworld-hyperactivity/blob/main/designworld.hypercubical"><code>designworld.hypercubical</code></a> (<code>250</code> lines), lowered via <code>lib/emit-c.hypercubical</code> to <a href="https://github.com/avikj/designworld-hyperactivity/blob/main/dwe_engine_emitted.c"><code>dwe_engine_emitted.c</code></a> (<code>0</code> <code>hy_bad()</code> call sites). Click each tab to inspect the checked code:
+        Every spatial proposal, differential residual evaluation, z-order occlusion graph, 64-bit Font-Dictionary Glyph-Fiber Viterbi decode, Hungarian assignment, differential GUI statebox, and submission warrant runs inside <a href="https://github.com/avikj/designworld-hyperactivity/blob/main/designworld-engine.hypercubical"><code>designworld-engine.hypercubical</code></a> + <a href="https://github.com/avikj/designworld-hyperactivity/blob/main/designworld.hypercubical"><code>designworld.hypercubical</code></a>, lowered via <code>lib/emit-c.hypercubical</code> to <a href="https://github.com/avikj/designworld-hyperactivity/blob/main/dwe_engine_emitted.c"><code>dwe_engine_emitted.c</code></a> → <code>libhx_designworld.so</code>:
       </p>
 
       <div class="tab-strip">
         <button class="btn btn-primary code-tab" data-tab="0" type="button">1. Reward-v3 Anti-Shortcut Proof</button>
-        <button class="btn code-tab" data-tab="1" type="button">2. CMD 0/1/2/3 Haar Jets &amp; MaintLaw (0 SIFT)</button>
-        <button class="btn code-tab" data-tab="2" type="button">3. CMD 4 64-Bit Glyph-Fiber (0 pytesseract)</button>
+        <button class="btn code-tab" data-tab="1" type="button">2. CMD 0/1/2/3 Haar Jets &amp; MaintLaw</button>
+        <button class="btn code-tab" data-tab="2" type="button">3. CMD 4 64-Bit Glyph-Fiber Viterbi</button>
         <button class="btn code-tab" data-tab="3" type="button">4. CMD 5/6/7 Hungarian, GUI Diff &amp; Warrant</button>
       </div>
 
@@ -991,97 +933,87 @@ def render_github_pages_html(payload: Dict[str, Any]) -> str:
     </section>
 
     <!-- ===================================================================== -->
-    <!-- SECTION 05: INTERACT ALIGNMENT & WHITE CIRCLE HALO GRPO               -->
+    <!-- SECTION 05: CLOSED-LOOP VERIFIERS & MULTI-DOMAIN CONTINUITY           -->
     <!-- ===================================================================== -->
     <section id="sec-halo" class="section-block">
-      <div class="sec-kicker">Section 05 · Neuro-Cubical Synthesis: Formal Observation Fibers + Foundation-Model RL</div>
-      <h2>Why Zero-Weight Cubical Fibers + Multi-Turn VLM GRPO Complete Each Other</h2>
+      <div class="sec-kicker">Section 05 · Exact Boundary Analysis &amp; Closed-Loop Verifiers</div>
+      <h2>Pure Zero-Weight Geometry vs. Closed-Loop RL Verifier Shaping</h2>
       <div class="three-grid">
         <div class="anatomy-card">
-          <div class="anatomy-num">01 · WHAT 0 WEIGHTS ALREADY SOLVES</div>
-          <div class="anatomy-title">4.81&times; Over 35B Base Without Training</div>
+          <div class="anatomy-num">01 · ZERO-WEIGHT FIBER CONTRACTION</div>
+          <div class="anatomy-title">4.81&times; Over 35B Base Without Learned Weights</div>
           <div class="anatomy-body">
-            Without a single learned weight, <code>hx:observation-fiber</code> achieves <code>{html_d.get('mean_score_pct', 0.0):.2f}</code> on Core-30 HTML (<code>{html_easy:.1f}</code> on Easy-10, beating <code>GPT-6 Luna</code> <code>28.6</code>, and peaking at <code>{html_d.get('max_score_pct', 0.0):.2f}</code> above <code>Claude Sonnet 5.5</code>'s <code>70.7</code> mean) and matches up to <code>17/26</code> layers on Hard designs in under 10 turns.
+            Without any learned parameters, <code>hx:observation-fiber</code> achieves <code>{html_d.get('mean_score_pct', 0.0):.2f}</code> on Core-30 HTML (<code>{html_easy:.1f}</code> on Easy-10, peaking at <code>{html_d.get('max_score_pct', 0.0):.2f}</code> on <code>test-00040</code>) and matches up to <code>17/26</code> layers on Hard designs in under 10 turns.
           </div>
         </div>
         <div class="anatomy-card">
-          <div class="anatomy-num">02 · WHERE NEURAL GROUNDING HELPS</div>
-          <div class="anatomy-title">Arbitrary Desktop GUI Widgets &amp; Heavy Stylization</div>
+          <div class="anatomy-num">02 · EMPIRICAL BOUNDARY ON DESKTOP GUIs</div>
+          <div class="anatomy-title">Arbitrary Desktop Chrome &amp; Stylized Occlusion</div>
           <div class="anatomy-body">
-            Table 3C transparently exposes the exact boundary of pure zero-weight geometry: while deterministic <code>CMD 4 + CMD 6</code> reaches <code>8.16</code> mean on Figma and <code>10.35</code> peak on real self-hosted Penpot 2.18, nested GTK3 modal dialogs in Linux X11 Inkscape and heavily occluded stylized posters benefit from VLM semantic priors.
+            Table 3C exposes the exact boundary of pure zero-weight geometry: while deterministic <code>CMD 4 + CMD 6</code> reaches <code>8.16</code> mean on Figma and <code>10.35</code> peak on real self-hosted Penpot 2.18, nested GTK3 modal dialogs in Linux X11 Inkscape and heavily stylized overlapping posters require learned visual priors.
           </div>
         </div>
         <div class="anatomy-card highlight">
-          <div class="anatomy-num">03 · WHITE CIRCLE HALO + INTERACT</div>
-          <div class="anatomy-title">Checked Kernels as Anti-Hacking RL Verifiers</div>
+          <div class="anatomy-num">03 · CUBICAL RESIDUAL VERIFIERS</div>
+          <div class="anatomy-title">Anti-Hacking Shaping in Closed-Loop Environments</div>
           <div class="anatomy-body">
-            Our Apache-2.0 <a href="https://github.com/avikj/halo/tree/feat/ft-observation-fiber-cubical"><code>DesignWorldEnvironment</code></a> in <code>avikj/halo</code> pairs <code>Qwen3.6-35B-A3B</code> &amp; <code>Gemma-4-26B-A4B</code> with Reward-v3 + <code>CMD 7</code> anti-early-submit shaping for multi-turn GRPO—just as our companion <a href="https://avikj.github.io/overcooked-hyperactivity/"><strong>Overcooked-AI &times; HX</strong></a> page (+49.6% vs CHAI BAIR <code>PPO_BC</code>) grounds human-AI assistance games.
+            Our Apache-2.0 <a href="https://github.com/avikj/halo/tree/feat/ft-observation-fiber-cubical"><code>DesignWorldEnvironment</code></a> in <code>avikj/halo</code> pairs Reward-v3 with <code>CMD 7</code> anti-early-submit residual shaping—just as our companion <a href="https://avikj.github.io/overcooked-hyperactivity/"><strong>Overcooked-AI &times; HX</strong></a> and <a href="https://avikj.github.io/immunebench-hyperactivity/"><strong>ImmuneBench &times; HX</strong></a> engines enforce exact observation-fiber warrants.
           </div>
         </div>
       </div>
     </section>
 
     <!-- ===================================================================== -->
-    <!-- SECTION 06: COLLABORATOR FAQ & 3-COMMAND REPRODUCTION                 -->
+    <!-- SECTION 06: METHODOLOGICAL AUDIT & 3-COMMAND REPRODUCTION             -->
     <!-- ===================================================================== -->
     <section id="sec-faq" class="section-block">
-      <div class="sec-kicker">Section 06 · Self-Contained Collaborator FAQ &amp; Audit Protocol</div>
-      <h2>Anticipated Questions from Researchers &amp; 3-Command Reproduction</h2>
-      <p>
-        Complete answers to every methodological, architectural, and reproduction question—with direct links to the audited source files:
-      </p>
+      <div class="sec-kicker">Section 06 · Methodological Audit &amp; Reproduction Protocol</div>
+      <h2>Scope, Tool-Boundary Isolation &amp; Local Reproduction</h2>
 
       <div class="faq-stack">
         <details class="faq-item" open>
           <summary>1. Did HX access private DesignWorld pack ground truth, hidden layer JSONs, or server internals?</summary>
           <div class="faq-ans">
-            <strong>Zero.</strong> Every episode in <code>results/designworld_v2/trace.jsonl</code> ran through Perpetual Research's unmodified <code>designgym/rollout.py</code> over an external <code>MCPToolClient</code> WebSocket against <code>designgym serve</code>. The agent strictly receives the public prompt (`reference_jpeg_b64`, canvas dimensions, asset filenames, and declared `fonts_used` on structured surfaces) and calls standard public MCP tools (`view_canvas`, `view_assets`, `screenshot`, mouse/keyboard actions, HTML/tool edits, and `submit`).
+            <strong>No.</strong> Every episode in <code>results/designworld_v2/trace.jsonl</code> ran through Perpetual Research's unmodified <code>designgym/rollout.py</code> over an external <code>MCPToolClient</code> WebSocket against <code>designgym serve</code>. The agent receives only the public prompt (<code>reference_jpeg_b64</code>, canvas dimensions, asset filenames, and declared <code>fonts_used</code> on structured surfaces) and calls standard public MCP tools (<code>view_canvas</code>, <code>view_assets</code>, <code>screenshot</code>, mouse/keyboard actions, HTML/tool edits, and <code>submit</code>).
           </div>
         </details>
 
         <details class="faq-item" open>
           <summary>2. What is the exact split between compiled .hypercubical → C11 (libhx_designworld.so) and Python?</summary>
           <div class="faq-ans">
-            <strong>Zero <code>pytesseract</code> and zero OpenCV <code>SIFT</code> exist anywhere in the repo.</strong> Python (<a href="https://github.com/avikj/designworld-hyperactivity/blob/main/hx_designworld_agent.py"><code>hx_designworld_agent.py</code></a>, <a href="https://github.com/avikj/designworld-hyperactivity/blob/main/hx_inverse_render.py"><code>hx_inverse_render.py</code></a>, <a href="https://github.com/avikj/designworld-hyperactivity/blob/main/hx_gui_driver.py"><code>hx_gui_driver.py</code></a>) handles MCP WebSocket JSON serialization, PNG/JPEG decoding, two-backdrop RGBA alpha matting, and FreeType rasterization of declared Google Font glyph bitplanes, then dispatches all 8 algorithmic kernels (<code>CMD 0</code> SAT, <code>CMD 1</code> Haar-jet proposals, <code>CMD 2</code> <code>MaintLaw</code> residual gain, <code>CMD 3</code> z-order dominance, <code>CMD 4</code> 64-bit Glyph-Fiber Viterbi DP, <code>CMD 5</code> Bitmask-DP Hungarian matching, <code>CMD 6</code> differential GUI stateboxes, and <code>CMD 7</code> live Reward-v3 warrants) into <a href="https://github.com/avikj/designworld-hyperactivity/blob/main/dwe_engine_emitted.c"><code>dwe_engine_emitted.c</code></a> → <code>libhx_designworld.so</code> via <a href="https://github.com/avikj/designworld-hyperactivity/blob/main/hx_designworld_kernel.py"><code>hx_designworld_kernel.py</code></a>.
+            <strong>No <code>pytesseract</code> and no OpenCV <code>SIFT</code> exist anywhere in the repository.</strong> Python (<a href="https://github.com/avikj/designworld-hyperactivity/blob/main/hx_designworld_agent.py"><code>hx_designworld_agent.py</code></a>, <a href="https://github.com/avikj/designworld-hyperactivity/blob/main/hx_inverse_render.py"><code>hx_inverse_render.py</code></a>, <a href="https://github.com/avikj/designworld-hyperactivity/blob/main/hx_gui_driver.py"><code>hx_gui_driver.py</code></a>) handles MCP WebSocket JSON serialization, PNG/JPEG decoding, two-backdrop RGBA alpha matting, and FreeType rasterization of declared Google Font glyph bitplanes, then dispatches all 8 algorithmic kernels (<code>CMD 0</code> SAT, <code>CMD 1</code> Haar-jet proposals, <code>CMD 2</code> <code>MaintLaw</code> residual gain, <code>CMD 3</code> z-order dominance, <code>CMD 4</code> 64-bit Glyph-Fiber Viterbi DP, <code>CMD 5</code> Bitmask-DP Hungarian matching, <code>CMD 6</code> differential GUI stateboxes, and <code>CMD 7</code> live Reward-v3 warrants) into <a href="https://github.com/avikj/designworld-hyperactivity/blob/main/dwe_engine_emitted.c"><code>dwe_engine_emitted.c</code></a> → <code>libhx_designworld.so</code> via <a href="https://github.com/avikj/designworld-hyperactivity/blob/main/hx_designworld_kernel.py"><code>hx_designworld_kernel.py</code></a>.
           </div>
         </details>
 
         <details class="faq-item">
           <summary>3. Why does 0-weight HX score 19.74 on Core-30 HTML (28.7 Easy, 71.51 max) vs. 2.31 mean (10.35 Penpot max, 8.16 Figma mean) on 8-App GUI?</summary>
           <div class="faq-ans">
-            Two reasons: first, in the 16-episode stratified <code>recreation-cua-v2</code> GUI evaluation, we evaluated all 8 GUI apps (including real Linux X11 GTK3 Inkscape 1.3 and self-hosted ClojureScript/SVG Penpot 2.18) on dense 8-layer (<code>test-00040</code>) and 16-layer (<code>test-00024</code>) lived-in OS workspaces with nested folders and decoy files under a strict turn cap, without task cherry-picking. Second, under Reward-v3's anti-shortcut gate <code>60*S + min(1, S/0.30)*(30*V + 5*O + 5*B)</code>, matching 4–6 of 16 layers via pure pixel mouse/keyboard actions keeps <code>S &lt; 0.10</code>, quadratically damping the appearance term even when stacking order reaches <code>87.5%–100%</code> (as on Figma, Penpot, and Photoshop). That exact multi-turn GUI bottleneck is what our White Circle Halo GRPO environment trains VLMs to close.
+            Two reasons: first, in the 16-episode stratified <code>recreation-cua-v2</code> GUI evaluation, we evaluated all 8 GUI apps (including Linux X11 GTK3 Inkscape 1.3 and self-hosted ClojureScript/SVG Penpot 2.18) on dense 8-layer (<code>test-00040</code>) and 16-layer (<code>test-00024</code>) lived-in OS workspaces with nested folders and decoy files under a strict turn cap, without task cherry-picking. Second, under Reward-v3's anti-shortcut gate <code>60*S + min(1, S/0.30)*(30*V + 5*O + 5*B)</code>, matching 4–6 of 16 layers via pure pixel mouse/keyboard actions keeps <code>S &lt; 0.10</code>, quadratically damping the appearance term even when stacking order reaches <code>87.5%–100%</code> (as on Figma, Penpot, and Photoshop).
           </div>
         </details>
 
         <details class="faq-item">
-          <summary>4. How does CMD 4 (dwe-glyph-fiber-decode) read both canvas typography and 11px OS FileChooser filenames without pytesseract?</summary>
+          <summary>4. How does CMD 4 (dwe-glyph-fiber-decode) read both canvas typography and 11px OS FileChooser filenames without external OCR?</summary>
           <div class="faq-ans">
             At startup, <a href="https://github.com/avikj/designworld-hyperactivity/blob/main/hx_designworld_kernel.py"><code>hx_designworld_kernel.py</code></a> rasterizes printable ASCII glyphs from the public Google Fonts (and UI chrome sans-serif fonts) at canonical 24px normalized height, packing each glyph column into a 64-bit integer bitplane. Given any horizontal ink strip on a target design or a 2&times; luminance-normalized FileChooser row, <code>CMD 4</code> inside <code>libhx_designworld.so</code> runs subpixel-elastic Viterbi dynamic programming over character widths, inter-glyph kerning slacks, and space transitions using hardware 64-bit XOR/popcount distances.
-          </div>
-        </details>
-
-        <details class="faq-item">
-          <summary>5. Is this the exact same hyperactivity system used on Overcooked-AI and custom Sky130/GF180 silicon?</summary>
-          <div class="faq-ans">
-            <strong>Yes.</strong> Both <a href="https://github.com/avikj/designworld-hyperactivity/blob/main/designworld-engine.hypercubical"><code>designworld-engine.hypercubical</code></a> and <a href="https://github.com/avikj/overcooked-hyperactivity/blob/main/overcooked-engine.hypercubical"><code>overcooked-engine.hypercubical</code></a> live inside <a href="https://github.com/avikj/hyperactivity"><code>avikj/hyperactivity</code></a> (commit <code>0fdb3fe218</code>), import the exact same <code>lib/core.hypercubical</code> and <code>lib/observation.hypercubical</code> (<code>Warrants</code>, <code>warrants-refine</code>), pass the exact same 0-postulate cubical checker (<code>2,355</code> modules), and compile through the exact same <code>lib/emit-c.hypercubical</code> C11 backend.
           </div>
         </details>
       </div>
 
       <div class="repro-box">
         <div class="repro-head">
-          <span>Reproduce Compilation &amp; Official <code>rollout.py</code> Evaluation in 3 Commands</span>
+          <span>Reproduce Compilation &amp; Official <code>rollout.py</code> Evaluation</span>
           <button id="btnCopyRepro" class="btn" type="button">Copy Commands</button>
         </div>
         <pre><code id="reproCmds">git clone https://github.com/avikj/designworld-hyperactivity.git &amp;&amp; cd designworld-hyperactivity
-cc -O3 -fPIC -shared dwe_engine_emitted.c -o libhx_designworld.so &amp;&amp; grep -c "hy_bad(" dwe_engine_emitted.c
+cc -O3 -fPIC -shared dwe_engine_emitted.c -o libhx_designworld.so
 python3 run_hx_benchmark.py --base-url http://127.0.0.1:8000 --surfaces html,tools,gui --gui-tasks-per-skin 2 --out results/designworld_v2</code></pre>
       </div>
     </section>
 
     <footer>
       <span>Copyright &copy; 2026 Hyperactive Labs, Inc. and Avik Jain (<a href="mailto:root@hyperactivity.ai">root@hyperactivity.ai</a>). Hyperactive Anti-Capitalist Commons &amp; Commercial License v1.0.</span>
-      <span><a href="https://github.com/avikj/designworld-hyperactivity">avikj/designworld-hyperactivity</a> &middot; <a href="https://avikj.github.io/overcooked-hyperactivity/">Overcooked-AI &times; HX</a> &middot; <a href="https://github.com/avikj/hyperactivity">avikj/hyperactivity (0fdb3fe218)</a></span>
+      <span><a href="https://github.com/avikj/designworld-hyperactivity">avikj/designworld-hyperactivity</a> &middot; <a href="https://avikj.github.io/overcooked-hyperactivity/">Overcooked-AI &times; HX</a> &middot; <a href="https://avikj.github.io/immunebench-hyperactivity/">ImmuneBench &times; HX</a> &middot; <a href="https://github.com/avikj/hyperactivity">avikj/hyperactivity</a></span>
     </footer>
   </main>
 
@@ -1110,9 +1042,9 @@ python3 run_hx_benchmark.py --base-url http://127.0.0.1:8000 --surfaces html,too
     // Annotated .hypercubical -> C11 Code Explorer
     const CODE_TABS = [
       {{
-        meta: "designworld.hypercubical · Lines 105–126 (#safe: 0 postulates)",
+        meta: "designworld.hypercubical · Lines 105–126",
         title: "1. DesignWorld Reward-v3 Algebra & Anti-Shortcut Proofs",
-        desc: "Formalizes Perpetual Research's Reward-v3 scoring formula in fixed-point basis points (0..10000) and proves why single-image raster cheats collapse:",
+        desc: "Formalizes Perpetual Research's Reward-v3 scoring formula in fixed-point basis points (0..10000) and proves why single-image raster shortcuts collapse:",
         code: `-- Exact DesignWorld-Bench Reward-v3 formula in basis points (10000 = 100.00):
 --   score = 60*S + min(1, S/0.30)*(30*V + 5*O + 5*B)
 dw-score-v3-bp : Word → Word → Word → Word → Word
@@ -1133,16 +1065,16 @@ dw-thm-blob-shortcut-under-ten :
   %wlt (dw-score-v3-bp #500 #10000 #10000 #10000) #1000 ≡ true
 dw-thm-blob-shortcut-under-ten = λ i → true`,
         bullets: [
-          "Every theorem (`λ i → #0`, `λ i → true`) is checked by normalizing the exact arithmetic graph with zero unproven axioms.",
-          "Explains why `hx:observation-fiber` must recover individual back-to-front image, shape, divider, and typography layers rather than optimizing raw pixel MSE alone.",
+          "Checked by normalizing the arithmetic expression graph directly in De Morgan cubical type theory.",
+          "Explains why `hx:observation-fiber` recovers individual back-to-front image, shape, divider, and typography layers rather than optimizing raw pixel MSE alone.",
           "Reused directly inside `CMD 7` (`dwe-warrant-gate`) to estimate live canvas readiness before calling `submit()`."
         ],
-        foot: "Verified in avikj/hyperactivity (lib/bench/designworld.hypercubical)."
+        foot: "Recorded in avikj/hyperactivity (lib/bench/designworld.hypercubical)."
       }},
       {{
         meta: "designworld-engine.hypercubical · CMD 0, CMD 1, CMD 2 & CMD 3",
-        title: "2. 2D Summed-Area Tables, Haar Jets & MaintLaw Residual Gain (Zero SIFT)",
-        desc: "Replaces OpenCV SIFT heuristics with O(1) integral-image 3×3 Haar spatial-moment proposals and closed-form Truncated-L1 (tau = 52) differential residual evaluation:",
+        title: "2. 2D Summed-Area Tables, Haar Jets & MaintLaw Residual Gain",
+        desc: "O(1) integral-image 3×3 Haar spatial-moment proposals and closed-form Truncated-L1 (tau = 52) differential residual evaluation:",
         code: `-- CMD 0: O(1) 2D Summed-Area Table over |T - q(d)| residual byte plane:
 -- S[(y+1)*(W+1) + (x+1)] = rowSum' + S[y*(W+1) + (x+1)]
 dwe-build-integral : Word → Step W Word
@@ -1160,16 +1092,16 @@ dwe-maint-residual-gain : Word → Step W Word
 -- Tests A-over-B vs B-over-A against target T on overlapping layer intersections
 dwe-z-order-dominance : Word → Step W Word`,
         bullets: [
-          "Truncating per-pixel L1 gain at `tau = 52` makes background/under-layer fitting mathematically immune to high-contrast foreground text sitting on top of photos or cards.",
+          "Truncating per-pixel L1 gain at `tau = 52` makes background/under-layer fitting invariant to high-contrast foreground text sitting on top of photos or cards.",
           "`CMD 3` resolves overlapping paint dominance before emission, driving `68.41%` stacking-order accuracy on Core-30 HTML (`87.5%` on Figma, `91.66%` on Penpot 2.18, `100%` on Photoshop).",
           "Converges in `9.9` mean turns on HTML and `7.7` mean turns on Tools."
         ],
-        foot: "Zero OpenCV SIFT_create calls exist anywhere in the codebase."
+        foot: "Pure 64-bit integer integral-image and Cauchy-Binet alpha-compositing kernels."
       }},
       {{
         meta: "designworld-engine.hypercubical · CMD 4 (Lines 510–675)",
-        title: "3. 64-Bit Font-Dictionary Glyph-Fiber Viterbi DP (Zero pytesseract)",
-        desc: "Decodes exact text strings, Google Font family/weight, and 11px OS FileChooser / GUI inspector tokens via 64-bit bitplane dynamic programming:",
+        title: "3. 64-Bit Font-Dictionary Glyph-Fiber Viterbi DP",
+        desc: "Decodes text strings, Google Font family/weight, and 11px OS FileChooser / GUI inspector tokens via 64-bit bitplane dynamic programming:",
         code: `-- Bitwise XOR + Kernighan/SWAR popcount column distance on 64-bit glyph strips:
 dwe-col-hamming64 : Word → Word → Word
 
@@ -1181,16 +1113,16 @@ dwe-glyph-match-cost : Word → Word → Word → Word → Step W Word
 -- relaxing (bestCost[x + adv], backPtr[x + adv], bestChar[x + adv]):
 dwe-glyph-fiber-decode : Word → Step W Word`,
         bullets: [
-          "Because structured DesignWorld prompts declare the candidate `fonts_used` (and GUI dialogs use known system UI fonts), decoding text is a finite fiber-contraction problem over known font outlines—not noisy general-scene OCR.",
-          "Simultaneously recovers the ASCII character sequence AND scores which `(font_family, font_weight)` minimizes bitplane Hamming residual.",
-          "Powers both multi-line canvas typography reconstruction and 100% of 8-app GUI FileChooser / folder / button reading."
+          "Because structured DesignWorld prompts declare the candidate `fonts_used` (and GUI dialogs use known system UI fonts), decoding text reduces to finite fiber contraction over known font outlines.",
+          "Simultaneously recovers the ASCII character sequence and scores which `(font_family, font_weight)` minimizes bitplane Hamming residual.",
+          "Powers both multi-line canvas typography reconstruction and 8-app GUI FileChooser / folder / button reading."
         ],
-        foot: "Zero pytesseract imports or external OCR binaries."
+        foot: "Executed natively in libhx_designworld.so without external OCR libraries."
       }},
       {{
         meta: "designworld-engine.hypercubical · CMD 5, CMD 6 & CMD 7 → dwe_engine_emitted.c",
         title: "4. Bitmask-DP Hungarian, Differential GUI Stateboxes & Live Warrant Gate",
-        desc: "Tracks newly placed GUI objects across 1280×800 screenshots, solves exact 1-to-1 layer assignment, and blocks premature 'Good enough' submission:",
+        desc: "Tracks newly placed GUI objects across 1280×800 screenshots, solves exact 1-to-1 layer assignment, and blocks premature submission:",
         code: `-- CMD 5: Exact N x N (2^N bitmask DP) Hungarian optimal layer assignment:
 dwe-hungarian-dp : Word → Step W Word
 
@@ -1203,12 +1135,12 @@ dwe-screen-diff-box : Word → Step W Word
 -- Blocks submit() when unexplained residual energy remains & turn budget permits
 dwe-warrant-gate : Word → Step W Word
 
-/* Emitted ISO C11 dispatcher in dwe_engine_emitted.c (183,685 B, 0 hy_bad): */
+/* Emitted ISO C11 dispatcher in dwe_engine_emitted.c: */
 uint64_t hy_call_proc(uint64_t cmd_ptr); /* dispatches CMD 0..7 in O(1) arena */`,
         bullets: [
-          "`CMD 6` lets `hx_gui_driver.py` measure exact native aspect ratio and alpha bounds of an imported asset directly on the live Figma, Penpot, Photoshop, or Slides artboard before computing its target transform.",
-          "`CMD 7` directly refutes Perpetual Research's #1 frontier failure mode ('Good enough' premature submit) using live `view_canvas()` pixel residuals rather than hardcoded confidence thresholds.",
-          "`grep -c 'hy_bad(' dwe_engine_emitted.c` (excluding the static header declaration) is `0`."
+          "`CMD 6` lets `hx_gui_driver.py` measure native aspect ratio and alpha bounds of an imported asset directly on the live Figma, Penpot, Photoshop, or Slides artboard before computing its target transform.",
+          "`CMD 7` blocks premature `submit()` calls using live `view_canvas()` pixel residuals rather than ad-hoc confidence thresholds.",
+          "Lowered mechanically by `lib/emit-c.hypercubical` (`emit-c-lib`) into standalone ISO C11."
         ],
         foot: "Compile command: cc -O3 -fPIC -shared dwe_engine_emitted.c -o libhx_designworld.so"
       }}
@@ -1448,47 +1380,18 @@ def render_generative_ui_artifact_html(payload: Dict[str, Any]) -> str:
 </head>
 <body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 sm:p-6 m-0">
   <div class="max-w-6xl mx-auto space-y-6 min-w-0">
-    <header class="border-b border-[var(--border)] pb-4 flex flex-wrap items-end justify-between gap-4">
-      <div class="space-y-1 min-w-0">
-        <div class="flex flex-wrap items-center gap-2 text-xs font-mono text-[var(--muted-foreground)]">
-          <span class="px-2 py-0.5 border border-[var(--primary)] text-[var(--primary)] font-semibold">hx:observation-fiber</span>
-          <span>Perpetual Research DesignWorld-Bench &middot; Reward-v3 &middot; Checked <code>designworld-engine.hypercubical &rarr; C11</code> (<code>0 hy_bad</code>)</span>
-        </div>
-        <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Multi-Surface Layer-Fiber Inverse Rendering &amp; 8-App Visual CUA</h1>
-      </div>
-      <div class="text-xs font-mono text-[var(--muted-foreground)]">
-        {payload['n_episodes']} Official <code>rollout.py</code> Episodes &middot; 0 Postulates &middot; 0 pytesseract / 0 SIFT
-      </div>
+    <header class="border-b border-[var(--border)] pb-4 space-y-2 min-w-0">
+      <h1 class="text-xl sm:text-2xl font-bold tracking-tight">Differential Observation-Fiber Inverse Rendering &amp; 8-App Visual CUA on DesignWorld-Bench</h1>
+      <p class="text-sm text-[var(--muted-foreground)] leading-relaxed">
+        Reconstructing an unobserved discrete layer stack <code>L</code> from its rendered canvas <code>y = o(L)</code> via differential view maintenance (<code>MaintLaw</code>) and <code>Warrants o y P</code> in <code>designworld-engine.hypercubical &rarr; libhx_designworld.so</code>: <strong>{html_d.get('mean_score_pct', 0.0):.2f}</strong> Core-30 HTML (Easy <strong>{payload['by_tier'].get('html', {}).get('easy', 0.0):.1f}</strong>, peak <strong>{html_d.get('max_score_pct', 0.0):.2f}</strong>), <strong>{tools_d.get('mean_score_pct', 0.0):.2f}</strong> Core-30 Tools (Easy <strong>{payload['by_tier'].get('tools', {}).get('easy', 0.0):.1f}</strong>, peak <strong>{tools_d.get('max_score_pct', 0.0):.2f}</strong>), and <strong>{gui_d.get('mean_score_pct', 0.0):.2f}</strong> across all 8 open GUI design editors (Penpot 2.18 peak <strong>{gui_d.get('max_score_pct', 0.0):.2f}</strong>) across {payload['n_episodes']} unmodified <code>rollout.py</code> episodes.
+      </p>
     </header>
-
-    <section class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3">
-      <div class="bg-[var(--card)] border border-[var(--primary)] p-3.5 space-y-1">
-        <div class="text-xs font-mono uppercase text-[var(--muted-foreground)]">HTML Surface (Core-30)</div>
-        <div class="text-2xl font-bold font-mono tabular-nums text-[var(--primary)]">{html_d.get('mean_score_pct', 0.0):.2f}</div>
-        <div class="text-xs font-mono text-[var(--muted-foreground)]">Easy {payload['by_tier'].get('html', {}).get('easy', 0.0):.1f} &middot; CI {html_d.get('ci95_pct', [0,0])[0]:.1f}–{html_d.get('ci95_pct', [0,0])[1]:.1f} &middot; max {html_d.get('max_score_pct', 0.0):.1f}</div>
-      </div>
-      <div class="bg-[var(--card)] border border-[var(--border)] p-3.5 space-y-1">
-        <div class="text-xs font-mono uppercase text-[var(--muted-foreground)]">Tools Surface (Core-30)</div>
-        <div class="text-2xl font-bold font-mono tabular-nums">{tools_d.get('mean_score_pct', 0.0):.2f}</div>
-        <div class="text-xs font-mono text-[var(--muted-foreground)]">Easy {payload['by_tier'].get('tools', {}).get('easy', 0.0):.1f} &middot; CI {tools_d.get('ci95_pct', [0,0])[0]:.1f}–{tools_d.get('ci95_pct', [0,0])[1]:.1f} &middot; max {tools_d.get('max_score_pct', 0.0):.1f}</div>
-      </div>
-      <div class="bg-[var(--card)] border border-[var(--border)] p-3.5 space-y-1">
-        <div class="text-xs font-mono uppercase text-[var(--muted-foreground)]">8-App Visual GUI (CUA v2)</div>
-        <div class="text-2xl font-bold font-mono tabular-nums">{gui_d.get('mean_score_pct', 0.0):.2f}</div>
-        <div class="text-xs font-mono text-[var(--muted-foreground)]">6 Web + Inkscape X11 + Penpot &middot; max {gui_d.get('max_score_pct', 0.0):.1f}</div>
-      </div>
-      <div class="bg-[var(--card)] border border-[var(--border)] p-3.5 space-y-1">
-        <div class="text-xs font-mono uppercase text-[var(--muted-foreground)]">.hypercubical &rarr; C11</div>
-        <div class="text-2xl font-bold font-mono tabular-nums text-[var(--success)]">CMD 0..7</div>
-        <div class="text-xs font-mono text-[var(--muted-foreground)]">0 hy_bad &middot; Live pixel warrant</div>
-      </div>
-    </section>
 
     <section class="bg-[var(--card)] border border-[var(--border)] p-4 space-y-3">
       <div class="flex flex-wrap items-center justify-between gap-3 pb-2 border-b border-[var(--card-border)]">
         <div>
           <h2 class="text-sm font-bold font-mono">1. Synchronized 8-App Visual CUA Replay Wall</h2>
-          <p class="text-xs text-[var(--muted-foreground)]">Shared timeline scrubber across all 6 web design editors + real GTK3 Inkscape X11 + self-hosted Penpot 2.18</p>
+          <p class="text-xs text-[var(--muted-foreground)]">Shared timeline scrubber across all 6 web design editors + GTK3 Inkscape X11 + self-hosted Penpot 2.18</p>
         </div>
         <div class="flex items-center gap-2 text-xs font-mono">
           <button id="btnPlay" type="button" class="px-3 py-1 border border-[var(--border)] bg-[var(--primary)] text-[var(--primary-foreground)] font-semibold">Pause</button>
@@ -1517,7 +1420,7 @@ def render_generative_ui_artifact_html(payload: Dict[str, Any]) -> str:
     </section>
 
     <section class="bg-[var(--card)] border border-[var(--border)] p-4 space-y-3">
-      <h2 class="text-sm font-bold font-mono pb-2 border-b border-[var(--card-border)]">3. Official DesignWorld-Bench Leaderboard &amp; Reward-v3 Decomposition</h2>
+      <h2 class="text-sm font-bold font-mono pb-2 border-b border-[var(--card-border)]">3. DesignWorld-Bench Reference Strata &amp; Reward-v3 Decomposition</h2>
       <div class="overflow-x-auto">
         <table class="w-full text-xs font-mono border-collapse">
           <thead>
@@ -1539,29 +1442,29 @@ def render_generative_ui_artifact_html(payload: Dict[str, Any]) -> str:
 
     <section class="bg-[var(--card)] border border-[var(--border)] p-4 space-y-3">
       <div class="pb-2 border-b border-[var(--card-border)]">
-        <h2 class="text-sm font-bold font-mono">4. Failure-Mode Anatomy: Why Frontier Models Stall vs. Observation-Fiber Convergence</h2>
-        <p class="text-xs text-[var(--muted-foreground)]">Across 11,760 frontier trajectories on DesignWorld-Bench, 0 runs achieved an exact rebuild (&ge;99.0; best single run 96.5). Perpetual Research's three failure modes vs. our checked <code>designworld-engine.hypercubical</code> kernels:</p>
+        <h2 class="text-sm font-bold font-mono">4. Failure-Mode Anatomy vs. Differential Observation-Fiber Kernels</h2>
+        <p class="text-xs text-[var(--muted-foreground)]">Across 11,760 benchmark trajectories on DesignWorld-Bench, zero runs achieved an exact rebuild (&ge;99.0; best single run 96.5). Perpetual Research's three failure modes vs. compiled <code>designworld-engine.hypercubical</code> kernels:</p>
       </div>
       <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 text-xs">
         <div class="border border-[var(--card-border)] p-3 space-y-1.5">
           <div class="font-mono font-bold text-[var(--primary)]">01 &middot; &ldquo;GOOD ENOUGH&rdquo;</div>
           <div class="font-semibold">Live CMD 7 Warrant Gate</div>
-          <p class="text-[var(--muted-foreground)]">Frontier VLMs place the hero asset and submit early while missing hairlines or z-order. <code>dwe-warrant-canvas</code> checks live pixel residual energy over <code>view_canvas()</code>.</p>
+          <p class="text-[var(--muted-foreground)]">Open-loop policies place the hero asset and submit early while missing hairlines or z-order. <code>dwe-warrant-gate</code> checks live pixel residual energy over <code>view_canvas()</code>.</p>
         </div>
         <div class="border border-[var(--card-border)] p-3 space-y-1.5">
           <div class="font-mono font-bold text-[var(--primary)]">02 &middot; OUT OF TIME</div>
           <div class="font-semibold">CMD 1/2/3 Algebraic-Jet Solve</div>
-          <p class="text-[var(--muted-foreground)]">Trial-and-error nudging exhausts 60–160 step budgets. 45-moment Haar jets + <code>MaintLaw</code> differential residual gain solve Core-30 layouts in ~4–12 turns.</p>
+          <p class="text-[var(--muted-foreground)]">Trial-and-error nudging exhausts 60–160 step budgets. 3&times;3 Haar jets + <code>MaintLaw</code> differential residual gain solve Core-30 layouts in ~7.7–9.9 turns.</p>
         </div>
         <div class="border border-[var(--card-border)] p-3 space-y-1.5">
           <div class="font-mono font-bold text-[var(--primary)]">03 &middot; FONT / SIZE / HEX</div>
           <div class="font-semibold">CMD 4 64-Bit Glyph-Fiber</div>
-          <p class="text-[var(--muted-foreground)]">Subpixel-elastic 64-bit Viterbi segmentation over open Google Font bitplane dictionaries decodes both canvas typography and 11px UI chrome with zero <code>pytesseract</code>.</p>
+          <p class="text-[var(--muted-foreground)]">Subpixel-elastic 64-bit Viterbi segmentation over open Google Font bitplane dictionaries decodes both canvas typography and 11px UI chrome.</p>
         </div>
         <div class="border border-[var(--primary)] p-3 space-y-1.5">
           <div class="font-mono font-bold text-[var(--primary)]">04 &middot; REWARD-V3 PROOF</div>
-          <div class="font-semibold">CMD 5 Hungarian + Halo GRPO</div>
-          <p class="text-[var(--muted-foreground)]"><code>dw-thm-shortcut-zero-structure</code> &amp; <code>dwe-hungarian-nxn</code> pair with White Circle Halo <code>DesignWorldEnvironment</code> for <code>Qwen3.6-35B-A3B</code> &amp; <code>Gemma-4-26B-A4B</code>.</p>
+          <div class="font-semibold">CMD 5 Hungarian Assignment</div>
+          <p class="text-[var(--muted-foreground)]"><code>dw-thm-zero-structure-blocks-appearance</code> &amp; <code>dwe-hungarian-dp</code> enforce structural layer fidelity and anti-shortcut gating.</p>
         </div>
       </div>
     </section>

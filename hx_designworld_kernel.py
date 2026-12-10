@@ -2,10 +2,9 @@
 """
 hx_designworld_kernel.py — FFI & Font-Dictionary Glyph-Fiber Bridge to `libhx_designworld.so`
 
-Connects DesignWorld-Bench (`html`, `tools`, and 8-app `gui`) directly to the checked `.hypercubical`
-engine `experiments/designworld/designworld-engine.hypercubical` (0 postulates, emitted by
-`lib/emit-c.hypercubical` `emit-c-lib` into ISO C11 `dwe_engine_emitted.c` -> `libhx_designworld.so`
-with 0 `hy_bad()` call sites):
+Connects DesignWorld-Bench (`html`, `tools`, and 8-app `gui`) directly to the `.hypercubical`
+engine `experiments/designworld/designworld-engine.hypercubical` (emitted by
+`lib/emit-c.hypercubical` `emit-c-lib` into ISO C11 `dwe_engine_emitted.c` -> `libhx_designworld.so`):
 
   * CMD 0 (`dwe-build-integral`) & CMD 1 (`dwe-haar-moment-scan`):
       Pure `.hypercubical` 2D Summed-Area Table + 3x3 Algebraic Jet / Haar-Wavelet Multi-Scale Scanner
